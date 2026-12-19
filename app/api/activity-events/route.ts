@@ -1,0 +1,3 @@
+import { authMiddleware, getSql } from 'lyzr-architect-pg'
+
+export async function GET(request:Request){const auth=await authMiddleware(request as never);if(!auth)return Response.json({success:false,error:'Authentication required.'},{status:401});try{const sql=getSql();const rows=await sql`select ae.* from activity_events ae where exists(select 1 from school_memberships sm where sm.school_id=ae.school_id and sm.user_id=${auth.user.id} and sm.is_active=true) order by ae.created_at desc limit 100`;return Response.json({success:true,data:rows})}catch(error){console.error('[API] GET /api/activity-events error:',error);return Response.json({success:false,error:error instanceof Error?error.message:'Activity could not be loaded.'},{status:500})}}

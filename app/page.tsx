@@ -255,10 +255,15 @@ function AuthScreen() {
   )
 }
 
-async function parseResponse<T>(response: Response): Promise<ApiEnvelope<T>> {
-  const body: unknown = await response.json().catch(() => null)
-  if (!body || typeof body !== 'object') return { success: response.ok, error: 'The server returned an unreadable response.' }
-  return body as ApiEnvelope<T>
+async function parseResponse<T>(response: Response, endpoint = 'request'): Promise<ApiEnvelope<T>> {
+  const contentType = response.headers.get('content-type') ?? ''
+  const body: unknown = contentType.includes('application/json') ? await response.json().catch(() => null) : null
+  if (!body || typeof body !== 'object') {
+    return { success: false, error: `${endpoint} returned HTTP ${response.status} with ${contentType || 'an unknown content type'} instead of JSON.` }
+  }
+  const envelope = body as ApiEnvelope<T>
+  if (!response.ok && !envelope.error) return { ...envelope, success: false, error: `${endpoint} failed with HTTP ${response.status}.` }
+  return envelope
 }
 
 function WorkspaceLoading() {
@@ -303,12 +308,12 @@ function WorkspaceApp() {
     try {
       if (seed) {
         const seedResponse = await authFetch('/api/seed', { method: 'POST' })
-        const seedBody = await parseResponse<unknown>(seedResponse)
+        const seedBody = await parseResponse<unknown>(seedResponse, '/api/seed')
         if (!seedResponse.ok || seedBody.success === false) throw new Error(seedBody.error ?? 'Pilot data could not be prepared.')
       }
       const paths = ['/api/profiles', '/api/assignments', '/api/student-assignments', '/api/submissions', '/api/feedback', '/api/activity-events', '/api/reminder-jobs']
       const responses = await Promise.all(paths.map((path) => authFetch(path)))
-      const bodies = await Promise.all(responses.map((response) => parseResponse<unknown>(response)))
+      const bodies = await Promise.all(responses.map((response, index) => parseResponse<unknown>(response, paths[index])))
       const failed = bodies.find((body) => body.success === false)
       if (failed) throw new Error(failed.error ?? 'Some workspace data could not be loaded.')
       const context = bodies[0].data as ProfileContext | undefined
@@ -344,7 +349,7 @@ function WorkspaceApp() {
   const apiRequest = useCallback(async (path: string, init?: RequestInit, successMessage?: string) => {
     try {
       const response = await authFetch(path, init)
-      const body = await parseResponse<unknown>(response)
+      const body = await parseResponse<unknown>(response, path)
       if (!response.ok || body.success === false) {
         const message = body.error ?? 'The requested action could not be completed.'
         toast.error(message)
