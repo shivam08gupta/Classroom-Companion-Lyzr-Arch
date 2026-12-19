@@ -1,0 +1,348 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "message": {
+      "type": "string"
+    },
+    "metadata": {
+      "additionalProperties": false,
+      "properties": {
+        "agent_name": {
+          "type": "string"
+        },
+        "timestamp": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "agent_name",
+        "timestamp"
+      ],
+      "type": "object"
+    },
+    "result": {
+      "additionalProperties": false,
+      "properties": {
+        "activity_summary": {
+          "anyOf": [
+            {
+              "additionalProperties": false,
+              "properties": {
+                "attention_items": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "completed_actions": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "confidence": {
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "next_actions": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "summary": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "summary",
+                "completed_actions",
+                "attention_items",
+                "next_actions",
+                "confidence"
+              ],
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "assignment_interpretation": {
+          "anyOf": [
+            {
+              "additionalProperties": false,
+              "properties": {
+                "ambiguity_flags": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "assumptions": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "confidence": {
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "due_date_candidate": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "normalized_instructions": {
+                  "type": "string"
+                },
+                "normalized_title": {
+                  "type": "string"
+                },
+                "requires_confirmation": {
+                  "type": "boolean"
+                },
+                "timezone": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "normalized_title",
+                "normalized_instructions",
+                "due_date_candidate",
+                "timezone",
+                "confidence",
+                "assumptions",
+                "ambiguity_flags",
+                "requires_confirmation"
+              ],
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "error_code": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "error_details": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "mode": {
+          "anyOf": [
+            {
+              "enum": [
+                "assignment_interpretation",
+                "progress_interpretation",
+                "activity_summary",
+                "reminder_wording"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "progress_interpretation": {
+          "anyOf": [
+            {
+              "additionalProperties": false,
+              "properties": {
+                "blocker_category": {
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "understanding",
+                        "time",
+                        "resources",
+                        "technical",
+                        "personal",
+                        "other"
+                      ],
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "blocker_summary": {
+                  "type": "string"
+                },
+                "confidence": {
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "evidence": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "needs_teacher_follow_up": {
+                  "type": "boolean"
+                },
+                "normalized_note": {
+                  "type": "string"
+                },
+                "suggested_progress_percent": {
+                  "anyOf": [
+                    {
+                      "maximum": 100,
+                      "minimum": 0,
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "suggested_status": {
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "Assigned",
+                        "Acknowledged",
+                        "In Progress",
+                        "Blocked",
+                        "Submitted",
+                        "Needs Revision",
+                        "Completed",
+                        "Cancelled"
+                      ],
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "normalized_note",
+                "suggested_status",
+                "suggested_progress_percent",
+                "blocker_category",
+                "blocker_summary",
+                "needs_teacher_follow_up",
+                "confidence",
+                "evidence"
+              ],
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reminder_wording": {
+          "anyOf": [
+            {
+              "additionalProperties": false,
+              "properties": {
+                "body": {
+                  "type": "string"
+                },
+                "call_to_action": {
+                  "type": "string"
+                },
+                "personalization_notes": {
+                  "type": "string"
+                },
+                "placeholders_used": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "short_body": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "tone": {
+                  "enum": [
+                    "supportive",
+                    "neutral",
+                    "urgent"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "title",
+                "body",
+                "short_body",
+                "tone",
+                "call_to_action",
+                "personalization_notes",
+                "placeholders_used"
+              ],
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "mode",
+        "assignment_interpretation",
+        "progress_interpretation",
+        "activity_summary",
+        "reminder_wording",
+        "error_code",
+        "error_details"
+      ],
+      "type": "object"
+    },
+    "status": {
+      "enum": [
+        "success",
+        "error"
+      ],
+      "type": "string"
+    }
+  },
+  "required": [
+    "status",
+    "result",
+    "message",
+    "metadata"
+  ],
+  "type": "object"
+}

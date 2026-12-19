@@ -1,0 +1,48 @@
+{
+  "nodes": [
+    {
+      "id": "input",
+      "type": "Input",
+      "label": "Backend Request",
+      "nodeCategory": "input"
+    },
+    {
+      "id": "classroom_language_assistant",
+      "type": "Agent",
+      "label": "Classroom Language Assistant",
+      "nodeCategory": "agent",
+      "agent_id": "6b26345107b97d4d33aaccc5"
+    },
+    {
+      "id": "output",
+      "type": "Output",
+      "label": "Strict JSON Response",
+      "nodeCategory": "end"
+    }
+  ],
+  "edges": [
+    {
+      "source": "input",
+      "target": "classroom_language_assistant"
+    },
+    {
+      "source": "classroom_language_assistant",
+      "target": "output"
+    }
+  ],
+  "agents": [
+    {
+      "agent_id": "6b26345107b97d4d33aaccc5",
+      "name": "Classroom Language Assistant",
+      "description": "Interprets assignment text, interprets student progress and blocker notes, summarizes authorized teacher activity, and drafts reminder wording without accessing application records directly.",
+      "type": "lyzr",
+      "agent_type": "Single",
+      "workflow_node_id": "classroom_language_assistant",
+      "provider_id": "OpenAI",
+      "model": "gpt-5.4-mini",
+      "temperature": 0.2,
+      "top_p": 0.9,
+      "tools": []
+    }
+  ]
+}

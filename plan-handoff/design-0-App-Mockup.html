@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Classroom Companion — Mobile-First App Mockup</title>
+<style>
+:root{
+  --navy:#102a43;--navy2:#183f63;--blue:#2563eb;--soft:#edf4ff;
+  --paper:#e9eef5;--surface:#fff;--ink:#172033;--muted:#687386;
+  --line:#dce4ee;--red:#c9364b;--orange:#b86900;--yellow:#8a7000;
+  --green:#087451;--shadow:0 20px 50px rgba(16,42,67,.16);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.4 Inter,Arial,sans-serif}
+.stack{max-width:1140px;margin:auto;padding:24px;display:grid;gap:32px}
+.card-shell{background:#fff;border:1px solid #cdd7e4;box-shadow:var(--shadow)}
+.band{padding:12px 18px;background:#222b39;color:#fff;font-weight:800}
+.stage{min-height:760px;padding:26px;background:linear-gradient(145deg,#f8fbff,#dfe8f3);display:grid;place-items:center}
+.phone{position:relative;width:390px;height:720px;overflow:hidden;background:#f6f8fb;border:8px solid #15263a;border-radius:34px;box-shadow:0 24px 50px #102a4335}
+.safe{height:18px;background:#fff}
+.top{height:56px;padding:0 14px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between}
+.brand{display:flex;align-items:center;gap:9px;color:var(--navy);font-weight:850}
+.logo{display:grid;place-items:center;width:31px;height:31px;border-radius:9px;background:var(--navy);color:#fff;font-size:12px}
+.icon,.button{min-height:44px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);font-weight:800}
+.icon{width:44px;font-size:18px}.button{padding:0 15px}.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+.content{height:574px;overflow:hidden;padding:16px 14px 82px}
+.scroll{height:100%;overflow:hidden}
+h1{font-size:24px;line-height:1.15;margin:3px 0 5px;color:var(--navy)}
+h2{font-size:16px;margin:0}.eyebrow{color:var(--blue);font-size:11px;font-weight:850;text-transform:uppercase;letter-spacing:.1em}
+p{margin:5px 0 14px;color:var(--muted)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.cards{display:grid;gap:11px}.panel{padding:14px;background:#fff;border:1px solid var(--line);border-radius:15px}
+.metric-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:14px 0}.metric b{display:block;font-size:23px;color:var(--navy)}.metric span{font-size:12px;color:var(--muted)}
+.tag{display:inline-flex;align-items:center;gap:4px;padding:5px 8px;border-radius:99px;font-size:11px;font-weight:850}
+.red{background:#ffeaee;color:#a61f34}.orange{background:#fff0d6;color:#915300}.yellow{background:#fff7c9;color:#735d00}.green{background:#dcf7ea;color:#086847}.review{background:#e8edff;color:#3447a2}.neutral{background:#edf1f6;color:#536071}
+.student{display:flex;gap:10px;align-items:center}.avatar{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--soft);color:var(--navy);font-weight:850}
+.small{font-size:12px;color:var(--muted)}.section-title{margin:15px 1px 8px}
+.bottom{position:absolute;left:0;right:0;bottom:0;height:70px;padding:8px 8px calc(8px + env(safe-area-inset-bottom));display:flex;justify-content:space-around;background:#fff;border-top:1px solid var(--line)}
+.nav{min-width:70px;color:#738095;text-align:center;font-size:10px}.nav b{display:block;font-size:18px;line-height:24px}.nav.active{color:var(--blue);font-weight:850}
+.sheet{position:absolute;z-index:3;left:8px;right:8px;bottom:8px;padding:17px;background:#fff;border-radius:22px;box-shadow:0 -14px 50px #102a4333}.handle{width:40px;height:4px;margin:-7px auto 15px;border-radius:9px;background:#cad3df}
+.option{min-height:52px;padding:10px 2px;border-bottom:1px solid #edf1f6;display:flex;align-items:center;justify-content:space-between}
+.hero{padding:16px;border-radius:17px;background:linear-gradient(140deg,var(--navy),#285f91);color:#fff}.hero p{color:#dceafb}
+.progress{height:8px;border-radius:99px;background:#e2e9f2;overflow:hidden}.progress i{display:block;width:58%;height:100%;background:var(--blue)}
+.input{min-height:86px;padding:12px;border:1px solid var(--line);border-radius:12px;color:#566376;background:#fbfcfe}.drop{padding:17px;border:2px dashed #b8c7d8;border-radius:13px;text-align:center;color:var(--muted)}
+.sticky{position:absolute;left:14px;right:14px;bottom:78px;z-index:2}.wide{width:100%}.steps{display:flex;gap:6px;margin-bottom:15px}.step{height:5px;flex:1;border-radius:99px;background:#dce4ee}.step.done{background:var(--blue)}
+.bar{height:8px;background:#e5ebf3;border-radius:99px;overflow:hidden}.bar i{display:block;height:100%;background:var(--blue)}
+@media(max-width:600px){.stack{padding:0;gap:18px}.card-shell{border-left:0;border-right:0}.stage{padding:14px 0}.phone{width:min(390px,100vw);border-left-width:0;border-right-width:0;border-radius:0}}
+</style>
+</head>
+<body>
+<div class="stack">
+
+<section class="card-shell">
+<div class="band">Screen 1 of 4 · Teacher Attention · Prioritize student needs from a one-handed mobile feed</div>
+<div class="stage">
+<div class="phone">
+  <div class="safe"></div>
+  <header class="top"><div class="brand"><span class="logo">CC</span><span>Class 8A ▾</span></div><button class="icon">●</button></header>
+  <main class="content"><div class="scroll">
+    <div class="eyebrow">Teacher workspace</div><h1>Attention board</h1><p>4 students may need action today.</p>
+    <div class="row"><div><span class="tag review">Review Pending · 3</span></div><button class="button">Filters</button></div>
+    <h2 class="section-title">Red · act now</h2>
+    <div class="cards">
+      <article class="panel"><div class="row"><div class="student"><span class="avatar">RS</span><div><b>Riya Sharma</b><div class="small">Linear Equations</div></div></div><span class="tag red">Blocked</span></div><p>Blocked 3h ago · Generic reminders paused</p><button class="button primary wide">Review blocker</button></article>
+      <article class="panel"><div class="row"><div class="student"><span class="avatar">AM</span><div><b>Aarav Mehta</b><div class="small">Geometry Practice</div></div></div><span class="tag red">Overdue</span></div><p>Due 6h ago · Last reminder yesterday</p></article>
+    </div>
+    <h2 class="section-title">Due soon</h2>
+    <article class="panel"><div class="row"><div class="student"><span class="avatar">KK</span><div><b>Kabir Khan</b><div class="small">Not acknowledged</div></div></div><span class="tag orange">18h left</span></div></article>
+  </div></main>
+  <nav class="bottom"><div class="nav"><b>⌂</b>Home</div><div class="nav"><b>▤</b>Assignments</div><div class="nav active"><b>!</b>Attention</div><div class="nav"><b>✓</b>Review</div></nav>
+</div>
+</div>
+</section>
+
+<section class="card-shell">
+<div class="band">Screen 2 of 4 · Create Assignment · Complete a keyboard-safe stepped workflow inside Telegram</div>
+<div class="stage">
+<div class="phone">
+  <div class="safe"></div>
+  <header class="top"><button class="icon">‹</button><div class="brand">New assignment</div><button class="button">Save</button></header>
+  <main class="content" style="padding-bottom:145px"><div class="scroll">
+    <div class="steps"><i class="step done"></i><i class="step done"></i><i class="step"></i><i class="step"></i></div>
+    <div class="eyebrow">Step 2 of 4</div><h1>Set the deadline</h1><p>Times use Asia/Kolkata.</p>
+    <div class="cards">
+      <div class="panel"><h2>Date</h2><div class="option"><span>Sunday, 20 December</span><b>›</b></div></div>
+      <div class="panel"><h2>Time</h2><div class="option"><span>5:00 PM</span><b>›</b></div></div>
+      <div class="panel" style="border-color:#f0cf79;background:#fffaf0"><span class="tag yellow">Needs confirmation</span><h2 style="margin-top:9px">AI found an ambiguous date</h2><p>“Submit next Sunday” could mean 20 or 27 December. Confirm before publishing.</p><button class="button wide">Confirm 20 December</button></div>
+      <div class="panel"><div class="row"><div><h2>Quiet-hour delivery</h2><div class="small">Notifications defer between 9 PM and 7 AM</div></div><span class="tag green">On</span></div></div>
+    </div>
+  </div></main>
+  <div class="sticky"><button class="button primary wide">Continue to students</button></div>
+  <nav class="bottom"><div class="nav"><b>⌂</b>Home</div><div class="nav active"><b>▤</b>Assignments</div><div class="nav"><b>!</b>Attention</div><div class="nav"><b>✓</b>Review</div></nav>
+</div>
+</div>
+</section>
+
+<section class="card-shell">
+<div class="band">Screen 3 of 4 · Student Submission · Update progress and upload work without losing keyboard context</div>
+<div class="stage">
+<div class="phone">
+  <div class="safe"></div>
+  <header class="top"><button class="icon">‹</button><div class="brand">Mathematics</div><button class="icon">●</button></header>
+  <main class="content" style="padding-bottom:145px"><div class="scroll">
+    <div class="hero"><span class="tag" style="background:#ffffff22;color:#fff">In Progress</span><h2 style="font-size:21px;margin-top:10px">Linear Equations Practice</h2><p>Due tomorrow at 5:00 PM</p></div>
+    <div class="panel" style="margin-top:11px"><div class="row"><h2>Your progress</h2><b>58%</b></div><div class="progress" style="margin:11px 0"><i></i></div><div class="row"><button class="button primary">Update progress</button><button class="button">I’m blocked</button></div></div>
+    <h2 class="section-title">Your response</h2>
+    <div class="cards">
+      <div class="input">I solved questions 1–8 and included my working below…</div>
+      <div class="drop"><b>＋ Add a photo or file</b><br><span class="small">PDF, images, Word, or spreadsheet</span></div>
+      <div class="panel"><div class="row"><div><b>linear-equations.pdf</b><div class="small">1.8 MB · Uploaded</div></div><span class="tag green">Ready</span></div></div>
+    </div>
+  </div></main>
+  <div class="sticky"><button class="button primary wide">Submit for review</button></div>
+  <nav class="bottom"><div class="nav"><b>⌂</b>Home</div><div class="nav"><b>○</b>Pending</div><div class="nav active"><b>▶</b>Active</div><div class="nav"><b>✓</b>Completed</div></nav>
+</div>
+</div>
+</section>
+
+<section class="card-shell">
+<div class="band">Screen 4 of 4 · Coordinator Health & Profile · Review school health and switch roles safely</div>
+<div class="stage">
+<div class="phone">
+  <div class="safe"></div>
+  <header class="top"><div class="brand"><span class="logo">CC</span><span>School health</span></div><button class="icon">●</button></header>
+  <main class="content"><div class="scroll">
+    <div class="eyebrow">Greenfield Public School</div><h1>Good morning, Ananya</h1><p>2 pilot classes · Updated 11:26 AM IST</p>
+    <div class="metric-grid"><div class="panel metric"><span>On-time progress</span><b>81%</b></div><div class="panel metric"><span>Need attention</span><b>10</b></div><div class="panel metric"><span>Blocked</span><b>4</b></div><div class="panel metric"><span>Review pending</span><b>8</b></div></div>
+    <h2 class="section-title">Class comparison</h2>
+    <div class="cards">
+      <article class="panel"><div class="row"><div><h2>Class 8A</h2><div class="small">32 students · 6 active</div></div><b>78%</b></div><div class="bar" style="margin:11px 0"><i style="width:78%"></i></div><div><span class="tag red">3 red</span> <span class="tag orange">2 orange</span></div></article>
+      <article class="panel"><div class="row"><div><h2>Class 8B</h2><div class="small">32 students · 5 active</div></div><b>91%</b></div><div class="bar" style="margin:11px 0"><i style="width:91%"></i></div><div><span class="tag red">1 red</span> <span class="tag yellow">2 yellow</span></div></article>
+    </div>
+  </div></main>
+  <nav class="bottom"><div class="nav active"><b>◫</b>Health</div><div class="nav"><b>▦</b>Classes</div><div class="nav"><b>!</b>Attention</div><div class="nav"><b>≋</b>Activity</div></nav>
+  <aside class="sheet">
+    <div class="handle"></div>
+    <div class="row"><div class="student"><span class="avatar">AR</span><div><b>Ananya Rao</b><div class="small">Verified school account</div></div></div><span class="tag green">Coordinator</span></div>
+    <div class="option"><span><b>Switch role</b><br><small class="small">Coordinator or Teacher</small></span><b>›</b></div>
+    <div class="option"><span>Appearance</span><b>System ▾</b></div>
+    <div class="option"><span>Telegram account</span><span class="tag green">Linked</span></div>
+    <button class="button wide" style="margin-top:12px;color:#a61f34">Sign out securely</button>
+  </aside>
+</div>
+</div>
+</section>
+
+</div>
+</body>
+</html>
