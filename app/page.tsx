@@ -323,12 +323,13 @@ function WorkspaceLoading() {
   return <div className="flex min-h-[65svh] items-center justify-center"><div className="flex items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 text-sm text-muted-foreground shadow-sm"><Loader2 className="h-4 w-4 animate-spin text-primary" />Checking your verified school membership…</div></div>
 }
 
-function AccessDeniedState({ schoolName, selectedRole, onBack }: { schoolName: string; selectedRole: Role; onBack: () => void }) {
-  return <main className="min-h-screen bg-background px-5 pb-10 pt-[env(safe-area-inset-top)] text-foreground antialiased"><div className="mx-auto flex min-h-[calc(100svh-2rem)] w-full max-w-md flex-col justify-center"><div className="grid h-14 w-14 place-items-center rounded-2xl bg-destructive/10 text-destructive"><ShieldAlert className="h-7 w-7" /></div><p className="mt-6 font-mono text-[10px] uppercase tracking-[0.16em] text-destructive">Access not granted</p><h1 className="mt-2 font-serif text-4xl leading-tight tracking-tight">This account is not authorised for {selectedRole} access.</h1><p className="mt-4 text-sm leading-6 text-muted-foreground">We checked active memberships for {schoolName}. Choosing a login role never assigns it, and no workspace records were opened.</p><div className="mt-8 space-y-2"><Button className="min-h-12 w-full rounded-xl" onClick={onBack}><ArrowLeft className="mr-2 h-4 w-4" />Sign out and choose again</Button><p className="text-center text-xs leading-5 text-muted-foreground">If this is unexpected, ask your school coordinator to verify your invitation and membership.</p></div></div></main>
+function AccessDeniedState({ schoolName, selectedRole, onBackToLogin }: { schoolName: string; selectedRole: Role; onBackToLogin: () => void }) {
+  const roleLabel = selectedRole[0].toUpperCase() + selectedRole.slice(1)
+  return <main className="min-h-screen bg-background px-5 pb-10 pt-[env(safe-area-inset-top)] text-foreground antialiased"><div className="mx-auto flex min-h-[calc(100svh-2rem)] w-full max-w-md flex-col justify-center"><Button variant="ghost" className="mb-8 min-h-10 w-fit rounded-xl px-2" onClick={onBackToLogin}><ArrowLeft className="mr-2 h-4 w-4" />Back to role login</Button><div className="grid h-14 w-14 place-items-center rounded-2xl bg-destructive/10 text-destructive"><ShieldAlert className="h-7 w-7" /></div><p className="mt-6 font-mono text-[10px] uppercase tracking-[0.16em] text-destructive">{roleLabel} access not granted</p><h1 className="mt-2 font-serif text-4xl leading-tight tracking-tight">This account is not authorised for {selectedRole} access.</h1><p className="mt-4 text-sm leading-6 text-muted-foreground">We checked active memberships for {schoolName}. Choosing Student Login never assigns a student identity, and no private assignment or submission records were opened.</p><div className="mt-8 space-y-2"><Button className="min-h-12 w-full rounded-xl" onClick={onBackToLogin}><ArrowLeft className="mr-2 h-4 w-4" />Choose another login role</Button><p className="text-center text-xs leading-5 text-muted-foreground">If you should have {selectedRole} access, ask your school coordinator to verify your invitation and active membership.</p></div></div></main>
 }
 
-function AccessProblemState({ message, onRetry }: { message: string; onRetry: () => void }) {
-  return <main className="min-h-screen bg-background px-5 pb-10 pt-[env(safe-area-inset-top)] text-foreground antialiased"><div className="mx-auto flex min-h-[calc(100svh-2rem)] w-full max-w-md flex-col justify-center"><div className="grid h-14 w-14 place-items-center rounded-2xl bg-destructive/10 text-destructive"><TriangleAlert className="h-7 w-7" /></div><p className="mt-6 font-mono text-[10px] uppercase tracking-[0.16em] text-destructive">Workspace unavailable</p><h1 className="mt-2 font-serif text-4xl leading-tight tracking-tight">We could not verify your school workspace.</h1><p className="mt-4 text-sm leading-6 text-muted-foreground">{message}</p><Button className="mt-8 min-h-12 w-full rounded-xl" onClick={onRetry}><PlayCircle className="mr-2 h-4 w-4" />Retry membership check</Button></div></main>
+function AccessProblemState({ message, onRetry, onBackToLogin }: { message: string; onRetry: () => void; onBackToLogin: () => void }) {
+  return <main className="min-h-screen bg-background px-5 pb-10 pt-[env(safe-area-inset-top)] text-foreground antialiased"><div className="mx-auto flex min-h-[calc(100svh-2rem)] w-full max-w-md flex-col justify-center"><Button variant="ghost" className="mb-8 min-h-10 w-fit rounded-xl px-2" onClick={onBackToLogin}><ArrowLeft className="mr-2 h-4 w-4" />Back to role login</Button><div className="grid h-14 w-14 place-items-center rounded-2xl bg-destructive/10 text-destructive"><TriangleAlert className="h-7 w-7" /></div><p className="mt-6 font-mono text-[10px] uppercase tracking-[0.16em] text-destructive">Workspace unavailable</p><h1 className="mt-2 font-serif text-4xl leading-tight tracking-tight">We could not verify your school workspace.</h1><p className="mt-4 text-sm leading-6 text-muted-foreground">{message}</p><div className="mt-8 grid gap-2"><Button className="min-h-12 w-full rounded-xl" onClick={onRetry}><PlayCircle className="mr-2 h-4 w-4" />Retry membership check</Button><Button variant="outline" className="min-h-12 w-full rounded-xl" onClick={onBackToLogin}><ArrowLeft className="mr-2 h-4 w-4" />Choose another login role</Button></div></div></main>
 }
 
 function WorkspaceApp({ selectedSchoolId, selectedSchoolName, requestedRole, theme, onThemeChange, onChangeSchool }: { selectedSchoolId: string; selectedSchoolName: string; requestedRole: Role; theme: Theme; onThemeChange: (theme: Theme) => void; onChangeSchool: () => void }) {
@@ -361,6 +362,10 @@ function WorkspaceApp({ selectedSchoolId, selectedSchoolName, requestedRole, the
     try {
       const profileResponse = await authFetch('/api/profiles')
       const profileBody = await parseResponse<unknown>(profileResponse, '/api/profiles')
+      if (profileResponse.status === 404) {
+        setMembershipDenied(true)
+        return
+      }
       if (!profileResponse.ok || profileBody.success === false) throw new Error(profileBody.error ?? 'Your school membership could not be checked.')
       if (!isProfileContext(profileBody.data)) throw new Error('Your school profile is incomplete. Please retry or contact a coordinator.')
       const context = profileBody.data
@@ -481,14 +486,18 @@ function WorkspaceApp({ selectedSchoolId, selectedSchoolName, requestedRole, the
     }
   }, [])
 
+  const backToRoleLogin = useCallback(async () => {
+    await logout()
+  }, [logout])
+
   const leaveSchool = useCallback(async () => {
     try { await logout() } finally { onChangeSchool() }
   }, [logout, onChangeSchool])
 
   if (isLoading || dataLoading) return <WorkspaceLoading />
-  if (membershipDenied) return <AccessDeniedState schoolName={selectedSchoolName} selectedRole={requestedRole} onBack={() => void leaveSchool()} />
-  if (!profileContext) return <AccessProblemState message={dataError ?? 'No verified profile was returned for this account.'} onRetry={() => void loadWorkspace()} />
-  if (roleOptions.length === 0) return <AccessDeniedState schoolName={selectedSchoolName} selectedRole={requestedRole} onBack={() => void leaveSchool()} />
+  if (membershipDenied) return <AccessDeniedState schoolName={selectedSchoolName} selectedRole={requestedRole} onBackToLogin={() => void backToRoleLogin()} />
+  if (!profileContext) return <AccessProblemState message={dataError ?? 'No verified profile was returned for this account.'} onRetry={() => void loadWorkspace()} onBackToLogin={() => void backToRoleLogin()} />
+  if (roleOptions.length === 0) return <AccessDeniedState schoolName={selectedSchoolName} selectedRole={requestedRole} onBackToLogin={() => void backToRoleLogin()} />
 
   const resolvedRole = roleOptions.includes(activeRole as Role) ? activeRole as Role : roleOptions[0]
   const displayName = profileContext.profile.preferred_name ?? profileContext.profile.display_name ?? user?.email?.split('@')[0] ?? 'Learner'
