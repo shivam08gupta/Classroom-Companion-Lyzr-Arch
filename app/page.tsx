@@ -277,15 +277,27 @@ function SchoolSelection({ theme, onThemeChange, onSelect }: { theme: Theme; onT
 
 function LockIcon() { return <LockKeyhole aria-hidden="true" className="h-3.5 w-3.5" /> }
 
-function AuthScreen({ schoolName, onBack, theme, onThemeChange }: { schoolName: string; onBack: () => void; theme: Theme; onThemeChange: (theme: Theme) => void }) {
+function AuthScreen({ schoolName, selectedRole, onRoleChange, onBack, theme, onThemeChange }: { schoolName: string; selectedRole: Role; onRoleChange: (role: Role) => void; onBack: () => void; theme: Theme; onThemeChange: (theme: Theme) => void }) {
   const [isLogin, setIsLogin] = useState(true)
+  const roleDetails: Record<Role, { label: string; heading: string; description: string; icon: ComponentType<{ className?: string }> }> = {
+    teacher: { label: 'Teacher Login', heading: 'Teacher Sign In', description: 'Open your authorised classes, assignments, attention board, and reviews.', icon: School },
+    student: { label: 'Student Login', heading: 'Student Sign In', description: 'Open only your assignments, progress, submissions, and feedback.', icon: CircleUserRound },
+    coordinator: { label: 'Coordinator Login', heading: 'Coordinator Sign In', description: 'Open operational health for the school you are authorised to coordinate.', icon: UsersRound },
+  }
+  const selected = roleDetails[selectedRole]
   return (
     <main className="min-h-screen bg-background px-5 pb-10 pt-[env(safe-area-inset-top)] text-foreground antialiased">
       <div className="mx-auto flex min-h-[calc(100svh-2rem)] w-full max-w-md flex-col justify-center py-10">
         <header className="mb-8 flex items-center justify-between gap-3"><Button variant="ghost" className="min-h-10 rounded-xl px-2" onClick={onBack}><ArrowLeft className="mr-2 h-4 w-4" />Change school</Button><ThemeToggle theme={theme} onChange={onThemeChange} /></header>
         <div className="mb-8 flex items-center gap-3"><div className="grid h-11 w-11 place-items-center rounded-2xl bg-primary text-primary-foreground shadow-sm"><BookOpenCheck className="h-5 w-5" /></div><div><p className="font-mono text-[10px] uppercase tracking-[0.16em] text-muted-foreground">{schoolName} · {PILOT_SCHOOL_LOCATION}</p><p className="text-lg font-semibold tracking-tight">Classroom Companion</p></div></div>
-        <div className="mb-6"><p className="font-mono text-[10px] uppercase tracking-[0.16em] text-primary">Verified school entry</p><h1 className="mt-2 font-serif text-4xl leading-tight tracking-tight">Keep every learner moving.</h1><p className="mt-3 max-w-sm text-pretty text-sm leading-6 text-muted-foreground">Sign in with an individual account. Your selected school is checked against your active membership before any workspace data loads.</p></div>
-        <div className="rounded-3xl border border-border bg-card p-5 shadow-lg shadow-primary/5"><div className="mb-5 flex items-center justify-between"><div><h2 className="text-base font-semibold">{isLogin ? 'Welcome back' : 'Create your school account'}</h2><p className="mt-1 text-xs text-muted-foreground">{isLogin ? 'Use the account your school has verified.' : 'Registration does not replace school membership verification.'}</p></div><ShieldCheck className="h-5 w-5 text-primary" /></div>{isLogin ? <LoginForm onSwitchToRegister={() => setIsLogin(false)} /> : <RegisterForm onSwitchToLogin={() => setIsLogin(true)} />}</div>
+        <div className="mb-6"><p className="font-mono text-[10px] uppercase tracking-[0.16em] text-primary">Verified school entry</p><h1 className="mt-2 font-serif text-4xl leading-tight tracking-tight">{isLogin ? selected.heading : 'Create your school account'}</h1><p className="mt-3 max-w-sm text-pretty text-sm leading-6 text-muted-foreground">{isLogin ? selected.description : 'Registration creates an individual account only. A verified invitation and membership are still required for the role you choose.'}</p></div>
+        <div className="rounded-3xl border border-border bg-card p-5 shadow-lg shadow-primary/5">
+          <div className="mb-5 grid grid-cols-3 gap-2" role="tablist" aria-label="Choose login role">
+            {(Object.keys(roleDetails) as Role[]).map((role) => { const details = roleDetails[role]; const Icon = details.icon; const active = role === selectedRole; return <button key={role} type="button" role="tab" aria-selected={active} onClick={() => onRoleChange(role)} className={`min-h-[4.75rem] rounded-2xl border px-2 py-2.5 text-center transition-colors ${active ? 'border-primary bg-primary/10 text-primary shadow-sm' : 'border-border bg-background text-muted-foreground hover:border-primary/40'}`}><Icon className="mx-auto h-4 w-4" /><span className="mt-1.5 block text-[11px] font-semibold leading-4">{details.label}</span></button> })}
+          </div>
+          <div className="mb-5 flex items-center justify-between gap-3"><div><h2 className="text-base font-semibold">{isLogin ? selected.heading : 'Create your school account'}</h2><p className="mt-1 text-xs leading-5 text-muted-foreground">{isLogin ? `Use the ${selectedRole} account ${schoolName} has verified.` : `Signing up does not assign the ${selectedRole} role.`}</p></div><ShieldCheck className="h-5 w-5 shrink-0 text-primary" /></div>
+          {isLogin ? <LoginForm onSwitchToRegister={() => setIsLogin(false)} /> : <RegisterForm onSwitchToLogin={() => setIsLogin(true)} />}
+        </div>
         <p className="mt-5 text-center text-xs leading-5 text-muted-foreground">Telegram identity linking is available only after secure sign-in. Never share your password.</p>
       </div>
     </main>
@@ -311,15 +323,15 @@ function WorkspaceLoading() {
   return <div className="flex min-h-[65svh] items-center justify-center"><div className="flex items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 text-sm text-muted-foreground shadow-sm"><Loader2 className="h-4 w-4 animate-spin text-primary" />Checking your verified school membership…</div></div>
 }
 
-function AccessDeniedState({ schoolName, onBack }: { schoolName: string; onBack: () => void }) {
-  return <main className="min-h-screen bg-background px-5 pb-10 pt-[env(safe-area-inset-top)] text-foreground antialiased"><div className="mx-auto flex min-h-[calc(100svh-2rem)] w-full max-w-md flex-col justify-center"><div className="grid h-14 w-14 place-items-center rounded-2xl bg-destructive/10 text-destructive"><ShieldAlert className="h-7 w-7" /></div><p className="mt-6 font-mono text-[10px] uppercase tracking-[0.16em] text-destructive">Access not granted</p><h1 className="mt-2 font-serif text-4xl leading-tight tracking-tight">This account is not a member of {schoolName}.</h1><p className="mt-4 text-sm leading-6 text-muted-foreground">Your school choice was checked against active membership records. No matching active membership was found, so no assignments, student records, or school activity were opened.</p><div className="mt-8 space-y-2"><Button className="min-h-12 w-full rounded-xl" onClick={onBack}><ArrowLeft className="mr-2 h-4 w-4" />Sign out and choose another school</Button><p className="text-center text-xs leading-5 text-muted-foreground">If this is unexpected, ask your school coordinator to verify your membership.</p></div></div></main>
+function AccessDeniedState({ schoolName, selectedRole, onBack }: { schoolName: string; selectedRole: Role; onBack: () => void }) {
+  return <main className="min-h-screen bg-background px-5 pb-10 pt-[env(safe-area-inset-top)] text-foreground antialiased"><div className="mx-auto flex min-h-[calc(100svh-2rem)] w-full max-w-md flex-col justify-center"><div className="grid h-14 w-14 place-items-center rounded-2xl bg-destructive/10 text-destructive"><ShieldAlert className="h-7 w-7" /></div><p className="mt-6 font-mono text-[10px] uppercase tracking-[0.16em] text-destructive">Access not granted</p><h1 className="mt-2 font-serif text-4xl leading-tight tracking-tight">This account is not authorised for {selectedRole} access.</h1><p className="mt-4 text-sm leading-6 text-muted-foreground">We checked active memberships for {schoolName}. Choosing a login role never assigns it, and no workspace records were opened.</p><div className="mt-8 space-y-2"><Button className="min-h-12 w-full rounded-xl" onClick={onBack}><ArrowLeft className="mr-2 h-4 w-4" />Sign out and choose again</Button><p className="text-center text-xs leading-5 text-muted-foreground">If this is unexpected, ask your school coordinator to verify your invitation and membership.</p></div></div></main>
 }
 
 function AccessProblemState({ message, onRetry }: { message: string; onRetry: () => void }) {
   return <main className="min-h-screen bg-background px-5 pb-10 pt-[env(safe-area-inset-top)] text-foreground antialiased"><div className="mx-auto flex min-h-[calc(100svh-2rem)] w-full max-w-md flex-col justify-center"><div className="grid h-14 w-14 place-items-center rounded-2xl bg-destructive/10 text-destructive"><TriangleAlert className="h-7 w-7" /></div><p className="mt-6 font-mono text-[10px] uppercase tracking-[0.16em] text-destructive">Workspace unavailable</p><h1 className="mt-2 font-serif text-4xl leading-tight tracking-tight">We could not verify your school workspace.</h1><p className="mt-4 text-sm leading-6 text-muted-foreground">{message}</p><Button className="mt-8 min-h-12 w-full rounded-xl" onClick={onRetry}><PlayCircle className="mr-2 h-4 w-4" />Retry membership check</Button></div></main>
 }
 
-function WorkspaceApp({ selectedSchoolId, selectedSchoolName, theme, onThemeChange, onChangeSchool }: { selectedSchoolId: string; selectedSchoolName: string; theme: Theme; onThemeChange: (theme: Theme) => void; onChangeSchool: () => void }) {
+function WorkspaceApp({ selectedSchoolId, selectedSchoolName, requestedRole, theme, onThemeChange, onChangeSchool }: { selectedSchoolId: string; selectedSchoolName: string; requestedRole: Role; theme: Theme; onThemeChange: (theme: Theme) => void; onChangeSchool: () => void }) {
   const { user, isLoading, authFetch, logout } = useAuth()
   const [profileContext, setProfileContext] = useState<ProfileContext | null>(null)
   const [assignments, setAssignments] = useState<AssignmentRecord[]>([])
@@ -353,11 +365,12 @@ function WorkspaceApp({ selectedSchoolId, selectedSchoolName, theme, onThemeChan
       if (!isProfileContext(profileBody.data)) throw new Error('Your school profile is incomplete. Please retry or contact a coordinator.')
       const context = profileBody.data
       setProfileContext(context)
-      const matchingMembership = context.memberships.some((membership) => membership.school_id === selectedSchoolId)
+      const matchingMembership = context.memberships.some((membership) => membership.school_id === selectedSchoolId && membership.role === requestedRole)
       if (!matchingMembership) {
         setMembershipDenied(true)
         return
       }
+      setActiveRole(requestedRole)
       const paths = ['/api/assignments', '/api/student-assignments', '/api/submissions', '/api/feedback', '/api/activity-events', '/api/reminder-jobs']
       const responses = await Promise.all(paths.map((path) => authFetch(path)))
       const bodies = await Promise.all(responses.map((response, index) => parseResponse<unknown>(response, paths[index])))
@@ -387,7 +400,7 @@ function WorkspaceApp({ selectedSchoolId, selectedSchoolName, theme, onThemeChan
     } finally {
       setDataLoading(false)
     }
-  }, [authFetch, selectedSchoolId, user])
+  }, [authFetch, requestedRole, selectedSchoolId, user])
 
   useEffect(() => {
     if (isLoading || !user) return
@@ -473,9 +486,9 @@ function WorkspaceApp({ selectedSchoolId, selectedSchoolName, theme, onThemeChan
   }, [logout, onChangeSchool])
 
   if (isLoading || dataLoading) return <WorkspaceLoading />
-  if (membershipDenied) return <AccessDeniedState schoolName={selectedSchoolName} onBack={() => void leaveSchool()} />
+  if (membershipDenied) return <AccessDeniedState schoolName={selectedSchoolName} selectedRole={requestedRole} onBack={() => void leaveSchool()} />
   if (!profileContext) return <AccessProblemState message={dataError ?? 'No verified profile was returned for this account.'} onRetry={() => void loadWorkspace()} />
-  if (roleOptions.length === 0) return <AccessDeniedState schoolName={selectedSchoolName} onBack={() => void leaveSchool()} />
+  if (roleOptions.length === 0) return <AccessDeniedState schoolName={selectedSchoolName} selectedRole={requestedRole} onBack={() => void leaveSchool()} />
 
   const resolvedRole = roleOptions.includes(activeRole as Role) ? activeRole as Role : roleOptions[0]
   const displayName = profileContext.profile.preferred_name ?? profileContext.profile.display_name ?? user?.email?.split('@')[0] ?? 'Learner'
@@ -507,6 +520,7 @@ function WorkspaceApp({ selectedSchoolId, selectedSchoolName, theme, onThemeChan
 
 function ClassroomCompanion() {
   const [selectedSchoolId, setSelectedSchoolId] = useState<string | null>(null)
+  const [selectedRole, setSelectedRole] = useState<Role>('teacher')
   const [theme, setTheme] = useState<Theme>('light')
 
   useEffect(() => {
@@ -520,9 +534,9 @@ function ClassroomCompanion() {
   }, [theme])
 
   const changeTheme = (nextTheme: Theme) => setTheme(nextTheme)
-  const changeSchool = () => setSelectedSchoolId(null)
+  const changeSchool = () => { setSelectedSchoolId(null); setSelectedRole('teacher') }
 
-  return <>{selectedSchoolId === null ? <SchoolSelection theme={theme} onThemeChange={changeTheme} onSelect={setSelectedSchoolId} /> : <ProtectedRoute unauthenticatedFallback={<AuthScreen schoolName={PILOT_SCHOOL_NAME} onBack={changeSchool} theme={theme} onThemeChange={changeTheme} />}><WorkspaceApp selectedSchoolId={selectedSchoolId} selectedSchoolName={PILOT_SCHOOL_NAME} theme={theme} onThemeChange={changeTheme} onChangeSchool={changeSchool} /></ProtectedRoute>}</>
+  return <>{selectedSchoolId === null ? <SchoolSelection theme={theme} onThemeChange={changeTheme} onSelect={setSelectedSchoolId} /> : <ProtectedRoute unauthenticatedFallback={<AuthScreen schoolName={PILOT_SCHOOL_NAME} selectedRole={selectedRole} onRoleChange={setSelectedRole} onBack={changeSchool} theme={theme} onThemeChange={changeTheme} />}><WorkspaceApp selectedSchoolId={selectedSchoolId} selectedSchoolName={PILOT_SCHOOL_NAME} requestedRole={selectedRole} theme={theme} onThemeChange={changeTheme} onChangeSchool={changeSchool} /></ProtectedRoute>}</>
 }
 
 export default function Page() {
