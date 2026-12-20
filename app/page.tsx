@@ -1,21 +1,55 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import type { ComponentType, ReactNode } from 'react'
 import { AuthProvider, LoginForm, ProtectedRoute, RegisterForm, useAuth } from 'lyzr-architect-pg/client'
 import { Toaster, toast } from 'sonner'
 import { callAIAgent } from '@/lib/aiAgent'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
-import { Loader2, Bell, BookOpenCheck, Check, ChevronRight, CircleUserRound, Moon, ShieldCheck, Sparkles, Sun, X } from 'lucide-react'
+import {
+  Activity,
+  ArrowLeft,
+  ArrowRight,
+  Bell,
+  BookOpenCheck,
+  Check,
+  ChevronRight,
+  CircleUserRound,
+  ClipboardCheck,
+  ClipboardList,
+  House,
+  LayoutDashboard,
+  Loader2,
+  LockKeyhole,
+  MapPin,
+  Moon,
+  PlayCircle,
+  School,
+  ShieldAlert,
+  ShieldCheck,
+  Sparkles,
+  Sun,
+  TriangleAlert,
+  UsersRound,
+  X,
+} from 'lucide-react'
 import TeacherWorkspace from '@/app/sections/teacher-workspace'
 import StudentWorkspace from '@/app/sections/student-workspace'
 import CoordinatorWorkspace from '@/app/sections/coordinator-workspace'
 
 const AGENT_ID = '6b26345107b97d4d33aaccc5'
+const PILOT_SCHOOL_ID = 'greenfield-public-school'
+const PILOT_SCHOOL_NAME = 'Greenfield Public School'
+const PILOT_SCHOOL_LOCATION = 'Hyderabad'
 
 type AgentMode = 'assignment_interpretation' | 'progress_interpretation' | 'activity_summary' | 'reminder_wording'
+type Theme = 'light' | 'dark'
+type Role = 'teacher' | 'student' | 'coordinator'
+type TeacherNav = 'home' | 'assignments' | 'attention' | 'review'
+type StudentNav = 'home' | 'pending' | 'active' | 'completed'
+type CoordinatorNav = 'health' | 'classes' | 'attention' | 'activity'
 
 type AgentResult = {
   mode: AgentMode | null
@@ -68,12 +102,23 @@ type AgentPayload = {
 
 type ApiEnvelope<T> = { success: boolean; data?: T; error?: string; seeded?: boolean }
 
+type ProfileMembership = {
+  school_id: string
+  school_name: string
+  role: string
+  class_id?: string | null
+  class_name?: string | null
+  class_role?: string | null
+}
+
 type ProfileContext = {
   profile: { id: string; user_id: string; display_name: string; preferred_name: string | null; is_active: boolean }
   roles: string[]
-  memberships: Array<{ school_id: string; school_name: string; role: string; class_id?: string; class_name?: string; class_role?: string }>
+  memberships: ProfileMembership[]
   telegram: { linked: boolean; username?: string | null; configured: boolean }
 }
+
+type AuthorizedClass = { school_id: string; class_id: string; class_name: string; class_role: string }
 
 type AssignmentRecord = {
   id: string
@@ -134,6 +179,7 @@ type FeedbackRecord = {
 
 type ActivityRecord = {
   id: string
+  school_id?: string
   event_type: string
   details: Record<string, unknown> | null
   created_at: string
@@ -144,6 +190,7 @@ type ActivityRecord = {
 
 type ReminderRecord = {
   id: string
+  school_id?: string
   student_assignment_id: string
   reminder_type: string
   status: string
@@ -183,6 +230,7 @@ function AgentResponsePanel({ payload }: { payload: AgentPayload }) {
       {values.map((value, index) => <li key={index} className="flex gap-2 text-sm leading-5"><span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />{value}</li>)}
     </ul>
   ) : <p className="text-sm text-muted-foreground">None noted.</p>
+  const confidence = result?.assignment_interpretation?.confidence ?? result?.progress_interpretation?.confidence ?? result?.activity_summary?.confidence ?? 0
 
   return (
     <div className="space-y-3 rounded-2xl border border-primary/20 bg-primary/5 p-4 shadow-sm">
@@ -191,64 +239,53 @@ function AgentResponsePanel({ payload }: { payload: AgentPayload }) {
           <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-primary">Advisory output</p>
           <h3 className="mt-1 text-base font-semibold">{result?.mode?.replaceAll('_', ' ') ?? 'Assistant result'}</h3>
         </div>
-        <Badge variant="outline" className="shrink-0">{Math.round((result?.assignment_interpretation?.confidence ?? result?.progress_interpretation?.confidence ?? result?.activity_summary?.confidence ?? 0) * 100)}% confidence</Badge>
+        <Badge variant="outline" className="shrink-0">{Math.round(confidence * 100)}% confidence</Badge>
       </div>
       <p className="text-sm leading-6">{payload.message}</p>
       <div className="rounded-xl border border-border bg-card p-3 text-sm">
         <div className="flex items-center gap-2 text-xs text-muted-foreground"><Sparkles className="h-3.5 w-3.5 text-primary" />{payload.metadata.agent_name} · {payload.metadata.timestamp}</div>
-        {result?.assignment_interpretation && (
-          <div className="mt-3 space-y-3">
-            <div><p className="font-medium">Suggested title</p><p className="text-muted-foreground">{result.assignment_interpretation.normalized_title}</p></div>
-            <div><p className="font-medium">Normalized instructions</p>{renderMarkdown(result.assignment_interpretation.normalized_instructions)}</div>
-            <div className="grid grid-cols-2 gap-3 text-xs"><div><p className="text-muted-foreground">Due candidate</p><p className="font-medium">{result.assignment_interpretation.due_date_candidate ?? 'Not found'}</p></div><div><p className="text-muted-foreground">Timezone</p><p className="font-medium">{result.assignment_interpretation.timezone ?? 'Not found'}</p></div></div>
-            <div><p className="mb-1 font-medium">Assumptions</p>{list(result.assignment_interpretation.assumptions)}</div>
-            <div><p className="mb-1 font-medium">Ambiguity flags</p>{list(result.assignment_interpretation.ambiguity_flags)}</div>
-            <Badge variant={result.assignment_interpretation.requires_confirmation ? 'secondary' : 'default'}>{result.assignment_interpretation.requires_confirmation ? 'Teacher confirmation required' : 'No confirmation requested'}</Badge>
-          </div>
-        )}
-        {result?.progress_interpretation && (
-          <div className="mt-3 space-y-3">
-            <div><p className="font-medium">Normalized note</p>{renderMarkdown(result.progress_interpretation.normalized_note)}</div>
-            <div className="grid grid-cols-2 gap-3 text-xs"><div><p className="text-muted-foreground">Suggested status</p><p className="font-medium">{result.progress_interpretation.suggested_status ?? 'No change'}</p></div><div><p className="text-muted-foreground">Suggested progress</p><p className="font-medium">{result.progress_interpretation.suggested_progress_percent ?? 'No change'}{result.progress_interpretation.suggested_progress_percent == null ? '' : '%'}</p></div></div>
-            <div><p className="text-muted-foreground">Blocker category</p><p className="font-medium">{result.progress_interpretation.blocker_category ?? 'None'}</p><p className="mt-1 text-sm text-muted-foreground">{result.progress_interpretation.blocker_summary}</p></div>
-            <div><p className="mb-1 font-medium">Evidence</p>{list(result.progress_interpretation.evidence)}</div>
-            <Badge variant={result.progress_interpretation.needs_teacher_follow_up ? 'destructive' : 'outline'}>{result.progress_interpretation.needs_teacher_follow_up ? 'Teacher follow-up suggested' : 'No teacher follow-up suggested'}</Badge>
-          </div>
-        )}
-        {result?.activity_summary && (
-          <div className="mt-3 space-y-3">
-            <div><p className="font-medium">Summary</p>{renderMarkdown(result.activity_summary.summary)}</div>
-            <div><p className="mb-1 font-medium">Completed actions</p>{list(result.activity_summary.completed_actions)}</div>
-            <div><p className="mb-1 font-medium">Attention items</p>{list(result.activity_summary.attention_items)}</div>
-            <div><p className="mb-1 font-medium">Next actions</p>{list(result.activity_summary.next_actions)}</div>
-          </div>
-        )}
-        {result?.reminder_wording && (
-          <div className="mt-3 space-y-3">
-            <div><p className="font-medium">{result.reminder_wording.title}</p>{renderMarkdown(result.reminder_wording.body)}</div>
-            <div className="rounded-lg bg-muted p-2 text-sm">{result.reminder_wording.short_body}</div>
-            <div className="grid grid-cols-2 gap-3 text-xs"><div><p className="text-muted-foreground">Tone</p><p className="font-medium capitalize">{result.reminder_wording.tone}</p></div><div><p className="text-muted-foreground">Call to action</p><p className="font-medium">{result.reminder_wording.call_to_action}</p></div></div>
-            <div><p className="text-muted-foreground">Personalization notes</p><p className="text-sm">{result.reminder_wording.personalization_notes}</p></div>
-            <div><p className="mb-1 text-xs font-medium text-muted-foreground">Placeholders used</p>{list(result.reminder_wording.placeholders_used)}</div>
-          </div>
-        )}
+        {result?.assignment_interpretation && <div className="mt-3 space-y-3"><div><p className="font-medium">Suggested title</p><p className="text-muted-foreground">{result.assignment_interpretation.normalized_title}</p></div><div><p className="font-medium">Normalized instructions</p>{renderMarkdown(result.assignment_interpretation.normalized_instructions)}</div><div className="grid grid-cols-2 gap-3 text-xs"><div><p className="text-muted-foreground">Due candidate</p><p className="font-medium">{result.assignment_interpretation.due_date_candidate ?? 'Not found'}</p></div><div><p className="text-muted-foreground">Timezone</p><p className="font-medium">{result.assignment_interpretation.timezone ?? 'Not found'}</p></div></div><div><p className="mb-1 font-medium">Assumptions</p>{list(result.assignment_interpretation.assumptions)}</div><div><p className="mb-1 font-medium">Ambiguity flags</p>{list(result.assignment_interpretation.ambiguity_flags)}</div><Badge variant={result.assignment_interpretation.requires_confirmation ? 'secondary' : 'default'}>{result.assignment_interpretation.requires_confirmation ? 'Teacher confirmation required' : 'No confirmation requested'}</Badge></div>}
+        {result?.progress_interpretation && <div className="mt-3 space-y-3"><div><p className="font-medium">Normalized note</p>{renderMarkdown(result.progress_interpretation.normalized_note)}</div><div className="grid grid-cols-2 gap-3 text-xs"><div><p className="text-muted-foreground">Suggested status</p><p className="font-medium">{result.progress_interpretation.suggested_status ?? 'No change'}</p></div><div><p className="text-muted-foreground">Suggested progress</p><p className="font-medium">{result.progress_interpretation.suggested_progress_percent ?? 'No change'}{result.progress_interpretation.suggested_progress_percent == null ? '' : '%'}</p></div></div><div><p className="text-muted-foreground">Blocker category</p><p className="font-medium">{result.progress_interpretation.blocker_category ?? 'None'}</p><p className="mt-1 text-sm text-muted-foreground">{result.progress_interpretation.blocker_summary}</p></div><div><p className="mb-1 font-medium">Evidence</p>{list(result.progress_interpretation.evidence)}</div><Badge variant={result.progress_interpretation.needs_teacher_follow_up ? 'destructive' : 'outline'}>{result.progress_interpretation.needs_teacher_follow_up ? 'Teacher follow-up suggested' : 'No teacher follow-up suggested'}</Badge></div>}
+        {result?.activity_summary && <div className="mt-3 space-y-3"><div><p className="font-medium">Summary</p>{renderMarkdown(result.activity_summary.summary)}</div><div><p className="mb-1 font-medium">Completed actions</p>{list(result.activity_summary.completed_actions)}</div><div><p className="mb-1 font-medium">Attention items</p>{list(result.activity_summary.attention_items)}</div><div><p className="mb-1 font-medium">Next actions</p>{list(result.activity_summary.next_actions)}</div></div>}
+        {result?.reminder_wording && <div className="mt-3 space-y-3"><div><p className="font-medium">{result.reminder_wording.title}</p>{renderMarkdown(result.reminder_wording.body)}</div><div className="rounded-lg bg-muted p-2 text-sm">{result.reminder_wording.short_body}</div><div className="grid grid-cols-2 gap-3 text-xs"><div><p className="text-muted-foreground">Tone</p><p className="font-medium capitalize">{result.reminder_wording.tone}</p></div><div><p className="text-muted-foreground">Call to action</p><p className="font-medium">{result.reminder_wording.call_to_action}</p></div></div><div><p className="text-muted-foreground">Personalization notes</p><p className="text-sm">{result.reminder_wording.personalization_notes}</p></div><div><p className="mb-1 text-xs font-medium text-muted-foreground">Placeholders used</p>{list(result.reminder_wording.placeholders_used)}</div></div>}
         {(result?.error_code || result?.error_details) && <div className="mt-3 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm"><p className="font-medium text-destructive">Assistant error details</p><p>{result.error_code ?? 'Unknown error'}</p><p className="mt-1 text-muted-foreground">{result.error_details ?? 'No additional details.'}</p></div>}
       </div>
     </div>
   )
 }
 
-function AuthScreen() {
+function ThemeToggle({ theme, onChange }: { theme: Theme; onChange: (theme: Theme) => void }) {
+  return <Button variant="outline" size="icon" className="h-10 w-10 rounded-xl" onClick={() => onChange(theme === 'dark' ? 'light' : 'dark')} aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}>{theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}</Button>
+}
+
+function SchoolSelection({ theme, onThemeChange, onSelect }: { theme: Theme; onThemeChange: (theme: Theme) => void; onSelect: (schoolId: string) => void }) {
+  const comingSoonSchools = ['Riverside Academy · Bengaluru', 'Maple Grove School · Pune']
+  return (
+    <main className="min-h-screen bg-background px-5 pb-10 pt-[env(safe-area-inset-top)] text-foreground antialiased">
+      <div className="mx-auto flex min-h-[calc(100svh-2rem)] w-full max-w-2xl flex-col py-6 sm:justify-center sm:py-12">
+        <header className="flex items-center justify-between gap-4"><div className="flex min-w-0 items-center gap-3"><div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-primary text-primary-foreground shadow-sm"><BookOpenCheck className="h-5 w-5" /></div><div className="min-w-0"><p className="font-mono text-[10px] uppercase tracking-[0.16em] text-muted-foreground">Classroom Companion</p><p className="truncate text-lg font-semibold tracking-tight">Choose your school</p></div></div><ThemeToggle theme={theme} onChange={onThemeChange} /></header>
+        <section className="mt-12 sm:mt-16"><p className="font-mono text-[10px] uppercase tracking-[0.16em] text-primary">Secure school entry</p><h1 className="mt-3 max-w-xl font-serif text-4xl leading-[1.05] tracking-tight text-balance sm:text-5xl">Start with the community you belong to.</h1><p className="mt-4 max-w-lg text-pretty text-sm leading-6 text-muted-foreground">Select your school before signing in. Your workspace opens only after the active membership on your account matches this choice.</p></section>
+        <section className="mt-8 space-y-3" aria-label="Schools">
+          <Button variant="outline" className="group h-auto min-h-28 w-full justify-between rounded-3xl border-primary/40 bg-primary/5 p-5 text-left shadow-sm transition-colors hover:border-primary hover:bg-primary/10 active:scale-[0.99]" onClick={() => onSelect(PILOT_SCHOOL_ID)}><span className="flex min-w-0 items-start gap-4"><span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-primary text-primary-foreground"><School className="h-5 w-5" /></span><span className="min-w-0"><span className="flex flex-wrap items-center gap-2"><span className="text-base font-semibold">{PILOT_SCHOOL_NAME}</span><Badge className="bg-emerald-600 text-white hover:bg-emerald-600">Pilot open</Badge></span><span className="mt-2 flex items-center gap-1.5 text-sm text-muted-foreground"><MapPin className="h-3.5 w-3.5" />{PILOT_SCHOOL_LOCATION}</span><span className="mt-2 block text-xs leading-5 text-muted-foreground">Teachers, students, and coordinators can sign in with their verified school account.</span></span></span><ArrowRight className="h-5 w-5 shrink-0 text-primary transition-transform group-hover:translate-x-0.5" /></Button>
+          {comingSoonSchools.map((school) => <Button key={school} variant="outline" disabled className="h-auto min-h-24 w-full justify-between rounded-3xl border-border bg-muted/40 p-5 text-left opacity-60 blur-[0.2px]"><span className="flex min-w-0 items-center gap-4"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-muted text-muted-foreground"><ShieldCheck className="h-5 w-5" /></span><span className="min-w-0"><span className="block text-base font-semibold text-muted-foreground">{school}</span><span className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground"><LockIcon />Coming soon</span></span></span><span className="text-xs font-medium text-muted-foreground">Unavailable</span></Button>)}
+        </section>
+        <div className="mt-auto pt-10 sm:mt-12"><div className="flex items-start gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm"><ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-primary" /><p className="text-xs leading-5 text-muted-foreground">School selection is a presentation context only. We verify your active membership again after secure sign-in; choosing a card never grants access.</p></div><p className="mt-5 text-center text-[11px] leading-5 text-muted-foreground">Use your own account on shared devices. Sign out before another learner signs in.</p></div>
+      </div>
+    </main>
+  )
+}
+
+function LockIcon() { return <LockKeyhole aria-hidden="true" className="h-3.5 w-3.5" /> }
+
+function AuthScreen({ schoolName, onBack, theme, onThemeChange }: { schoolName: string; onBack: () => void; theme: Theme; onThemeChange: (theme: Theme) => void }) {
   const [isLogin, setIsLogin] = useState(true)
   return (
     <main className="min-h-screen bg-background px-5 pb-10 pt-[env(safe-area-inset-top)] text-foreground antialiased">
       <div className="mx-auto flex min-h-[calc(100svh-2rem)] w-full max-w-md flex-col justify-center py-10">
-        <div className="mb-8 flex items-center gap-3"><div className="grid h-11 w-11 place-items-center rounded-2xl bg-primary text-primary-foreground shadow-sm"><BookOpenCheck className="h-5 w-5" /></div><div><p className="font-mono text-[10px] uppercase tracking-[0.16em] text-muted-foreground">Greenfield Public School</p><p className="text-lg font-semibold tracking-tight">Classroom Companion</p></div></div>
-        <div className="mb-6"><p className="font-mono text-[10px] uppercase tracking-[0.16em] text-primary">Secure school workspace</p><h1 className="mt-2 font-serif text-4xl leading-tight tracking-tight">Keep every learner moving.</h1><p className="mt-3 max-w-sm text-pretty text-sm leading-6 text-muted-foreground">Assignments, progress, and caring follow-up in one focused workspace for teachers, students, and coordinators.</p></div>
-        <div className="rounded-3xl border border-border bg-card p-5 shadow-lg shadow-primary/5">
-          <div className="mb-5 flex items-center justify-between"><div><h2 className="text-base font-semibold">{isLogin ? 'Welcome back' : 'Create your school account'}</h2><p className="mt-1 text-xs text-muted-foreground">Use an individual account on shared devices.</p></div><ShieldCheck className="h-5 w-5 text-primary" /></div>
-          {isLogin ? <LoginForm onSwitchToRegister={() => setIsLogin(false)} /> : <RegisterForm onSwitchToLogin={() => setIsLogin(true)} />}
-        </div>
+        <header className="mb-8 flex items-center justify-between gap-3"><Button variant="ghost" className="min-h-10 rounded-xl px-2" onClick={onBack}><ArrowLeft className="mr-2 h-4 w-4" />Change school</Button><ThemeToggle theme={theme} onChange={onThemeChange} /></header>
+        <div className="mb-8 flex items-center gap-3"><div className="grid h-11 w-11 place-items-center rounded-2xl bg-primary text-primary-foreground shadow-sm"><BookOpenCheck className="h-5 w-5" /></div><div><p className="font-mono text-[10px] uppercase tracking-[0.16em] text-muted-foreground">{schoolName} · {PILOT_SCHOOL_LOCATION}</p><p className="text-lg font-semibold tracking-tight">Classroom Companion</p></div></div>
+        <div className="mb-6"><p className="font-mono text-[10px] uppercase tracking-[0.16em] text-primary">Verified school entry</p><h1 className="mt-2 font-serif text-4xl leading-tight tracking-tight">Keep every learner moving.</h1><p className="mt-3 max-w-sm text-pretty text-sm leading-6 text-muted-foreground">Sign in with an individual account. Your selected school is checked against your active membership before any workspace data loads.</p></div>
+        <div className="rounded-3xl border border-border bg-card p-5 shadow-lg shadow-primary/5"><div className="mb-5 flex items-center justify-between"><div><h2 className="text-base font-semibold">{isLogin ? 'Welcome back' : 'Create your school account'}</h2><p className="mt-1 text-xs text-muted-foreground">{isLogin ? 'Use the account your school has verified.' : 'Registration does not replace school membership verification.'}</p></div><ShieldCheck className="h-5 w-5 text-primary" /></div>{isLogin ? <LoginForm onSwitchToRegister={() => setIsLogin(false)} /> : <RegisterForm onSwitchToLogin={() => setIsLogin(true)} />}</div>
         <p className="mt-5 text-center text-xs leading-5 text-muted-foreground">Telegram identity linking is available only after secure sign-in. Never share your password.</p>
       </div>
     </main>
@@ -258,19 +295,31 @@ function AuthScreen() {
 async function parseResponse<T>(response: Response, endpoint = 'request'): Promise<ApiEnvelope<T>> {
   const contentType = response.headers.get('content-type') ?? ''
   const body: unknown = contentType.includes('application/json') ? await response.json().catch(() => null) : null
-  if (!body || typeof body !== 'object') {
-    return { success: false, error: `${endpoint} returned HTTP ${response.status} with ${contentType || 'an unknown content type'} instead of JSON.` }
-  }
+  if (!body || typeof body !== 'object') return { success: false, error: `${endpoint} returned HTTP ${response.status} with ${contentType || 'an unknown content type'} instead of JSON.` }
   const envelope = body as ApiEnvelope<T>
   if (!response.ok && !envelope.error) return { ...envelope, success: false, error: `${endpoint} failed with HTTP ${response.status}.` }
   return envelope
 }
 
-function WorkspaceLoading() {
-  return <div className="flex min-h-[65svh] items-center justify-center"><div className="flex items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 text-sm text-muted-foreground shadow-sm"><Loader2 className="h-4 w-4 animate-spin text-primary" />Loading your school workspace…</div></div>
+function isProfileContext(value: unknown): value is ProfileContext {
+  if (!value || typeof value !== 'object') return false
+  const record = value as Record<string, unknown>
+  return Boolean(record.profile && Array.isArray(record.roles) && Array.isArray(record.memberships))
 }
 
-function WorkspaceApp() {
+function WorkspaceLoading() {
+  return <div className="flex min-h-[65svh] items-center justify-center"><div className="flex items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 text-sm text-muted-foreground shadow-sm"><Loader2 className="h-4 w-4 animate-spin text-primary" />Checking your verified school membership…</div></div>
+}
+
+function AccessDeniedState({ schoolName, onBack }: { schoolName: string; onBack: () => void }) {
+  return <main className="min-h-screen bg-background px-5 pb-10 pt-[env(safe-area-inset-top)] text-foreground antialiased"><div className="mx-auto flex min-h-[calc(100svh-2rem)] w-full max-w-md flex-col justify-center"><div className="grid h-14 w-14 place-items-center rounded-2xl bg-destructive/10 text-destructive"><ShieldAlert className="h-7 w-7" /></div><p className="mt-6 font-mono text-[10px] uppercase tracking-[0.16em] text-destructive">Access not granted</p><h1 className="mt-2 font-serif text-4xl leading-tight tracking-tight">This account is not a member of {schoolName}.</h1><p className="mt-4 text-sm leading-6 text-muted-foreground">Your school choice was checked against active membership records. No matching active membership was found, so no assignments, student records, or school activity were opened.</p><div className="mt-8 space-y-2"><Button className="min-h-12 w-full rounded-xl" onClick={onBack}><ArrowLeft className="mr-2 h-4 w-4" />Sign out and choose another school</Button><p className="text-center text-xs leading-5 text-muted-foreground">If this is unexpected, ask your school coordinator to verify your membership.</p></div></div></main>
+}
+
+function AccessProblemState({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return <main className="min-h-screen bg-background px-5 pb-10 pt-[env(safe-area-inset-top)] text-foreground antialiased"><div className="mx-auto flex min-h-[calc(100svh-2rem)] w-full max-w-md flex-col justify-center"><div className="grid h-14 w-14 place-items-center rounded-2xl bg-destructive/10 text-destructive"><TriangleAlert className="h-7 w-7" /></div><p className="mt-6 font-mono text-[10px] uppercase tracking-[0.16em] text-destructive">Workspace unavailable</p><h1 className="mt-2 font-serif text-4xl leading-tight tracking-tight">We could not verify your school workspace.</h1><p className="mt-4 text-sm leading-6 text-muted-foreground">{message}</p><Button className="mt-8 min-h-12 w-full rounded-xl" onClick={onRetry}><PlayCircle className="mr-2 h-4 w-4" />Retry membership check</Button></div></main>
+}
+
+function WorkspaceApp({ selectedSchoolId, selectedSchoolName, theme, onThemeChange, onChangeSchool }: { selectedSchoolId: string; selectedSchoolName: string; theme: Theme; onThemeChange: (theme: Theme) => void; onChangeSchool: () => void }) {
   const { user, isLoading, authFetch, logout } = useAuth()
   const [profileContext, setProfileContext] = useState<ProfileContext | null>(null)
   const [assignments, setAssignments] = useState<AssignmentRecord[]>([])
@@ -281,50 +330,55 @@ function WorkspaceApp() {
   const [reminders, setReminders] = useState<ReminderRecord[]>([])
   const [dataLoading, setDataLoading] = useState(true)
   const [dataError, setDataError] = useState<string | null>(null)
+  const [membershipDenied, setMembershipDenied] = useState(false)
   const [lastUpdated, setLastUpdated] = useState('')
-  const [activeRole, setActiveRole] = useState('teacher')
+  const [activeRole, setActiveRole] = useState<Role | ''>('')
   const [profileOpen, setProfileOpen] = useState(false)
+  const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [sampleData, setSampleData] = useState(true)
-  const [theme, setTheme] = useState<'light' | 'dark'>('light')
   const [agentResponse, setAgentResponse] = useState<AgentPayload | null>(null)
   const [agentError, setAgentError] = useState<string | null>(null)
   const [activeAgentId, setActiveAgentId] = useState<string | null>(null)
-  const seededRef = useRef(false)
+  const [navView, setNavView] = useState<string>('home')
 
-  useEffect(() => {
-    const savedTheme = window.localStorage.getItem('theme')
-    if (savedTheme === 'dark' || savedTheme === 'light') setTheme(savedTheme)
-  }, [])
-
-  useEffect(() => {
-    document.documentElement.classList.toggle('dark', theme === 'dark')
-    window.localStorage.setItem('theme', theme)
-  }, [theme])
-
-  const loadWorkspace = useCallback(async (seed = false) => {
+  const loadWorkspace = useCallback(async () => {
     if (!user) return
     setDataLoading(true)
     setDataError(null)
+    setMembershipDenied(false)
     try {
-      if (seed) {
-        const seedResponse = await authFetch('/api/seed', { method: 'POST' })
-        const seedBody = await parseResponse<unknown>(seedResponse, '/api/seed')
-        if (!seedResponse.ok || seedBody.success === false) throw new Error(seedBody.error ?? 'Pilot data could not be prepared.')
+      const profileResponse = await authFetch('/api/profiles')
+      const profileBody = await parseResponse<unknown>(profileResponse, '/api/profiles')
+      if (!profileResponse.ok || profileBody.success === false) throw new Error(profileBody.error ?? 'Your school membership could not be checked.')
+      if (!isProfileContext(profileBody.data)) throw new Error('Your school profile is incomplete. Please retry or contact a coordinator.')
+      const context = profileBody.data
+      setProfileContext(context)
+      const matchingMembership = context.memberships.some((membership) => membership.school_id === selectedSchoolId)
+      if (!matchingMembership) {
+        setMembershipDenied(true)
+        return
       }
-      const paths = ['/api/profiles', '/api/assignments', '/api/student-assignments', '/api/submissions', '/api/feedback', '/api/activity-events', '/api/reminder-jobs']
+      const paths = ['/api/assignments', '/api/student-assignments', '/api/submissions', '/api/feedback', '/api/activity-events', '/api/reminder-jobs']
       const responses = await Promise.all(paths.map((path) => authFetch(path)))
       const bodies = await Promise.all(responses.map((response, index) => parseResponse<unknown>(response, paths[index])))
       const failed = bodies.find((body) => body.success === false)
       if (failed) throw new Error(failed.error ?? 'Some workspace data could not be loaded.')
-      const context = bodies[0].data as ProfileContext | undefined
-      if (!context?.profile || !Array.isArray(context.roles)) throw new Error('Your school profile is incomplete. Please retry or contact a coordinator.')
-      setProfileContext(context)
-      setAssignments(Array.isArray(bodies[1].data) ? bodies[1].data as AssignmentRecord[] : [])
-      setStudentAssignments(Array.isArray(bodies[2].data) ? bodies[2].data as StudentAssignmentRecord[] : [])
-      setSubmissions(Array.isArray(bodies[3].data) ? bodies[3].data as SubmissionRecord[] : [])
-      setFeedback(Array.isArray(bodies[4].data) ? bodies[4].data as FeedbackRecord[] : [])
-      setActivity(Array.isArray(bodies[5].data) ? bodies[5].data as ActivityRecord[] : [])
-      setReminders(Array.isArray(bodies[6].data) ? bodies[6].data as ReminderRecord[] : [])
+      const rawAssignments = Array.isArray(bodies[0].data) ? bodies[0].data as AssignmentRecord[] : []
+      const selectedAssignments = rawAssignments.filter((assignment) => assignment.school_id === selectedSchoolId)
+      const selectedAssignmentIds = new Set(selectedAssignments.map((assignment) => assignment.id))
+      const rawStudentAssignments = Array.isArray(bodies[1].data) ? bodies[1].data as StudentAssignmentRecord[] : []
+      const selectedStudentAssignments = rawStudentAssignments.filter((studentAssignment) => selectedAssignmentIds.has(studentAssignment.assignment_id))
+      const selectedStudentAssignmentIds = new Set(selectedStudentAssignments.map((studentAssignment) => studentAssignment.id))
+      const rawSubmissions = Array.isArray(bodies[2].data) ? bodies[2].data as SubmissionRecord[] : []
+      const rawFeedback = Array.isArray(bodies[3].data) ? bodies[3].data as FeedbackRecord[] : []
+      const rawActivity = Array.isArray(bodies[4].data) ? bodies[4].data as ActivityRecord[] : []
+      const rawReminders = Array.isArray(bodies[5].data) ? bodies[5].data as ReminderRecord[] : []
+      setAssignments(selectedAssignments)
+      setStudentAssignments(selectedStudentAssignments)
+      setSubmissions(rawSubmissions.filter((submission) => selectedStudentAssignmentIds.has(submission.student_assignment_id)))
+      setFeedback(rawFeedback.filter((item) => selectedStudentAssignmentIds.has(item.student_assignment_id)))
+      setActivity(rawActivity.filter((event) => !event.school_id || event.school_id === selectedSchoolId))
+      setReminders(rawReminders.filter((reminder) => reminder.school_id === selectedSchoolId || selectedStudentAssignmentIds.has(reminder.student_assignment_id)))
       setLastUpdated(new Date().toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }))
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Workspace data could not be loaded.'
@@ -333,18 +387,37 @@ function WorkspaceApp() {
     } finally {
       setDataLoading(false)
     }
-  }, [authFetch, user])
+  }, [authFetch, selectedSchoolId, user])
 
   useEffect(() => {
-    if (isLoading || !user || seededRef.current) return
-    seededRef.current = true
-    void loadWorkspace(true)
+    if (isLoading || !user) return
+    void loadWorkspace()
   }, [isLoading, loadWorkspace, user])
 
+  const roleOptions = useMemo<Role[]>(() => {
+    const roles = profileContext?.memberships.filter((membership) => membership.school_id === selectedSchoolId).map((membership) => membership.role) ?? []
+    return Array.from(new Set(roles.filter((role): role is Role => role === 'teacher' || role === 'student' || role === 'coordinator')))
+  }, [profileContext, selectedSchoolId])
+
+  const teacherClasses = useMemo<AuthorizedClass[]>(() => {
+    const seen = new Set<string>()
+    const classes: AuthorizedClass[] = []
+    for (const membership of profileContext?.memberships ?? []) {
+      if (membership.school_id !== selectedSchoolId || membership.class_role !== 'teacher' || !membership.class_id || !membership.class_name || seen.has(membership.class_id)) continue
+      seen.add(membership.class_id)
+      classes.push({ school_id: membership.school_id, class_id: membership.class_id, class_name: membership.class_name, class_role: membership.class_role })
+    }
+    return classes.sort((left, right) => left.class_name.localeCompare(right.class_name))
+  }, [profileContext, selectedSchoolId])
+
   useEffect(() => {
-    const roles = profileContext?.roles
-    if (Array.isArray(roles) && roles.length > 0 && !roles.includes(activeRole)) setActiveRole(roles[0])
-  }, [activeRole, profileContext])
+    if (roleOptions.length > 0 && !roleOptions.includes(activeRole as Role)) setActiveRole(roleOptions[0])
+  }, [activeRole, roleOptions])
+
+  useEffect(() => {
+    const defaultNav = activeRole === 'student' ? 'home' : activeRole === 'coordinator' ? 'health' : 'home'
+    setNavView(defaultNav)
+  }, [activeRole])
 
   const apiRequest = useCallback(async (path: string, init?: RequestInit, successMessage?: string) => {
     try {
@@ -377,8 +450,8 @@ function WorkspaceApp() {
         toast.error(messageText)
         return
       }
-      const payload = response.response?.result as AgentPayload | undefined
-      if (!payload || typeof payload !== 'object' || !payload.result || !payload.metadata) {
+      const payload = response.response as AgentPayload | undefined
+      if (!payload || payload.status !== 'success' || !payload.result || !payload.metadata) {
         const messageText = 'The assistant returned an incomplete advisory payload. Continue manually.'
         setAgentError(messageText)
         toast.error(messageText)
@@ -395,44 +468,63 @@ function WorkspaceApp() {
     }
   }, [])
 
-  const roleOptions = useMemo(() => Array.isArray(profileContext?.roles) ? profileContext.roles : [], [profileContext])
-  const displayName = profileContext?.profile.preferred_name ?? profileContext?.profile.display_name ?? user?.email?.split('@')[0] ?? 'Learner'
-  const schoolName = profileContext?.memberships[0]?.school_name ?? 'Greenfield Public School'
-  const unreadCount = reminders.filter((item) => item.status === 'scheduled' || item.status === 'pending').length
+  const leaveSchool = useCallback(async () => {
+    try { await logout() } finally { onChangeSchool() }
+  }, [logout, onChangeSchool])
 
   if (isLoading || dataLoading) return <WorkspaceLoading />
+  if (membershipDenied) return <AccessDeniedState schoolName={selectedSchoolName} onBack={() => void leaveSchool()} />
+  if (!profileContext) return <AccessProblemState message={dataError ?? 'No verified profile was returned for this account.'} onRetry={() => void loadWorkspace()} />
+  if (roleOptions.length === 0) return <AccessDeniedState schoolName={selectedSchoolName} onBack={() => void leaveSchool()} />
+
+  const resolvedRole = roleOptions.includes(activeRole as Role) ? activeRole as Role : roleOptions[0]
+  const displayName = profileContext.profile.preferred_name ?? profileContext.profile.display_name ?? user?.email?.split('@')[0] ?? 'Learner'
+  const selectedMembership = profileContext.memberships.find((membership) => membership.school_id === selectedSchoolId)
+  const schoolName = selectedMembership?.school_name ?? selectedSchoolName
+  const selectedTeacherClass = teacherClasses.find((item) => item.class_id === navView) ?? teacherClasses[0]
+  const unreadCount = reminders.filter((item) => item.status === 'scheduled' || item.status === 'pending').length
+  const roleLabel = resolvedRole === 'coordinator' ? 'School health' : resolvedRole === 'student' ? 'My learning' : 'Classroom Companion'
+  const roleNavItems: Array<{ key: string; label: string; icon: ComponentType<{ className?: string }> }> = resolvedRole === 'teacher'
+    ? [{ key: 'home', label: 'Home', icon: House }, { key: 'assignments', label: 'Assignments', icon: ClipboardList }, { key: 'attention', label: 'Attention', icon: TriangleAlert }, { key: 'review', label: 'Review', icon: ClipboardCheck }]
+    : resolvedRole === 'student'
+      ? [{ key: 'home', label: 'Home', icon: House }, { key: 'pending', label: 'Pending', icon: CircleUserRound }, { key: 'active', label: 'Active', icon: PlayCircle }, { key: 'completed', label: 'Completed', icon: Check }]
+      : [{ key: 'health', label: 'Health', icon: LayoutDashboard }, { key: 'classes', label: 'Classes', icon: UsersRound }, { key: 'attention', label: 'Attention', icon: TriangleAlert }, { key: 'activity', label: 'Activity', icon: Activity }]
 
   return (
     <main className="min-h-screen overflow-x-hidden bg-background text-foreground antialiased">
-      <div className="mx-auto min-h-screen w-full max-w-6xl px-4 pb-[calc(6.25rem+env(safe-area-inset-bottom))] pt-[env(safe-area-inset-top)] sm:px-6 lg:px-10">
-        <header className="sticky top-0 z-30 -mx-4 border-b border-border/70 bg-background/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-10 lg:px-10">
-          <div className="mx-auto flex min-h-12 max-w-6xl items-center justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-3"><div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground shadow-sm"><BookOpenCheck className="h-4 w-4" /></div><div className="min-w-0"><p className="truncate text-sm font-semibold">{activeRole === 'coordinator' ? 'School health' : activeRole === 'student' ? 'My learning' : 'Classroom Companion'}</p><p className="truncate text-xs text-muted-foreground">{activeRole === 'teacher' ? (profileContext?.memberships.find((item) => item.class_name)?.class_name ?? 'Teacher workspace') : schoolName}</p></div></div>
-            <div className="flex shrink-0 items-center gap-1.5"><div className="hidden items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-1.5 sm:flex"><span className={`h-2 w-2 rounded-full ${activeAgentId ? 'animate-pulse bg-primary' : 'bg-emerald-500'}`} /><span className="text-[11px] text-muted-foreground">{activeAgentId ? 'Assistant working' : 'Assistant ready'}</span></div><Button variant="ghost" size="icon" className="relative h-10 w-10 rounded-xl" aria-label="Notifications"><Bell className="h-4 w-4" />{unreadCount > 0 && <span className="absolute right-1 top-1 grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-[9px] text-primary-foreground">{unreadCount}</span>}</Button><Button variant="outline" size="icon" className="h-10 w-10 rounded-xl" aria-label="Open profile" onClick={() => setProfileOpen(true)}><CircleUserRound className="h-4 w-4" /></Button></div>
-          </div>
-        </header>
-
-        <section className="pt-5 sm:pt-8">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><div><p className="font-mono text-[10px] uppercase tracking-[0.16em] text-primary">{schoolName}</p><p className="mt-1 text-xs text-muted-foreground">{displayName} · {activeRole} · {lastUpdated ? `Updated ${lastUpdated} IST` : 'Live pilot workspace'}</p></div><div className="flex items-center gap-2 rounded-full border border-border bg-card px-2.5 py-1.5"><span className="text-xs font-medium">Sample Data</span><Switch checked={sampleData} onCheckedChange={setSampleData} aria-label="Sample Data" /></div></div>
-          {dataError && <div className="mb-4 flex items-start justify-between gap-3 rounded-2xl border border-destructive/30 bg-destructive/5 p-3 text-sm"><div><p className="font-medium text-destructive">Workspace needs attention</p><p className="mt-1 text-muted-foreground">{dataError}</p></div><Button variant="outline" size="sm" className="shrink-0" onClick={() => void loadWorkspace(false)}>Retry</Button></div>}
-          {activeRole === 'student' ? <StudentWorkspace studentAssignments={studentAssignments} submissions={submissions} feedback={feedback} sampleData={sampleData} onRequest={apiRequest} onRefresh={() => void loadWorkspace(false)} onProgressAssist={(message) => runAgent('progress_interpretation', message)} agentResponse={agentResponse ? <AgentResponsePanel payload={agentResponse} /> : null} agentError={agentError} activeAgentId={activeAgentId} /> : activeRole === 'coordinator' ? <CoordinatorWorkspace assignments={assignments} studentAssignments={studentAssignments} activity={activity} profileContext={profileContext} sampleData={sampleData} onRefresh={() => void loadWorkspace(false)} /> : <TeacherWorkspace assignments={assignments} studentAssignments={studentAssignments} submissions={submissions} feedback={feedback} reminders={reminders} sampleData={sampleData} onRequest={apiRequest} onRefresh={() => void loadWorkspace(false)} onAssignmentAssist={(message) => runAgent('assignment_interpretation', message)} onSummaryAssist={(message) => runAgent('activity_summary', message)} onReminderAssist={(message) => runAgent('reminder_wording', message)} agentResponse={agentResponse ? <AgentResponsePanel payload={agentResponse} /> : null} agentError={agentError} activeAgentId={activeAgentId} />}
+      <div className="mx-auto min-h-screen w-full max-w-6xl px-4 pb-[calc(6.75rem+env(safe-area-inset-bottom))] pt-[env(safe-area-inset-top)] sm:px-6 lg:px-10">
+        <header className="sticky top-0 z-30 -mx-4 border-b border-border/70 bg-background/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-10 lg:px-10"><div className="mx-auto flex min-h-12 max-w-6xl items-center justify-between gap-3"><div className="flex min-w-0 items-center gap-3"><div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground shadow-sm"><BookOpenCheck className="h-4 w-4" /></div><div className="min-w-0"><p className="truncate text-sm font-semibold">{roleLabel}</p><p className="truncate text-xs text-muted-foreground">{resolvedRole === 'teacher' ? (selectedTeacherClass?.class_name ?? 'No class selected') : schoolName}</p></div></div><div className="flex shrink-0 items-center gap-1.5"><div className="hidden items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-1.5 md:flex"><span className={`h-2 w-2 rounded-full ${activeAgentId ? 'animate-pulse bg-primary' : 'bg-emerald-500'}`} /><span className="text-[11px] text-muted-foreground">Classroom Language Assistant · {activeAgentId ? 'working' : 'ready'}</span></div><Button variant="ghost" size="icon" className="relative h-10 w-10 rounded-xl" aria-label="Notifications" onClick={() => setNotificationsOpen(true)}><Bell className="h-4 w-4" />{unreadCount > 0 && <span className="absolute right-1 top-1 grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-[9px] text-primary-foreground">{unreadCount}</span>}</Button><Button variant="outline" size="icon" className="h-10 w-10 rounded-xl" aria-label="Open profile" onClick={() => setProfileOpen(true)}><CircleUserRound className="h-4 w-4" /></Button></div></div></header>
+        <section className="pt-5 sm:pt-8"><div className="mb-4 flex flex-wrap items-center justify-between gap-3"><div><p className="font-mono text-[10px] uppercase tracking-[0.16em] text-primary">{schoolName} · {PILOT_SCHOOL_LOCATION}</p><p className="mt-1 text-xs text-muted-foreground">{displayName} · {resolvedRole} · {lastUpdated ? `Updated ${lastUpdated} IST` : 'Verified pilot workspace'}</p></div><div className="flex items-center gap-2 rounded-full border border-border bg-card px-2.5 py-1.5"><span className="text-xs font-medium">Sample Data</span><Switch checked={sampleData} onCheckedChange={setSampleData} aria-label="Sample Data" /></div></div><div className="mb-4 flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-[11px] text-muted-foreground"><span className={`h-2 w-2 shrink-0 rounded-full ${activeAgentId ? 'animate-pulse bg-primary' : 'bg-emerald-500'}`} /><span className="truncate"><span className="font-medium text-foreground">Classroom Language Assistant</span> · assignment, progress, activity, and reminder guidance · {activeAgentId ? 'working' : 'ready'}</span></div>{dataError && <div className="mb-4 flex items-start justify-between gap-3 rounded-2xl border border-destructive/30 bg-destructive/5 p-3 text-sm"><div><p className="font-medium text-destructive">Workspace needs attention</p><p className="mt-1 text-muted-foreground">{dataError} Sample content is paused until the API responds successfully.</p></div><Button variant="outline" size="sm" className="shrink-0" onClick={() => void loadWorkspace()}>Retry</Button></div>}
+          {resolvedRole === 'student' ? <StudentWorkspace assignments={assignments} studentAssignments={studentAssignments} submissions={submissions} feedback={feedback} studentUserId={profileContext.profile.user_id} sampleData={sampleData && !dataError} navigationTarget={navView as StudentNav} onNavigationChange={(view) => setNavView(view)} onRequest={apiRequest} onRefresh={() => void loadWorkspace()} onProgressAssist={(message) => runAgent('progress_interpretation', message)} agentResponse={agentResponse ? <AgentResponsePanel payload={agentResponse} /> : null} agentError={agentError} activeAgentId={activeAgentId} /> : resolvedRole === 'coordinator' ? <CoordinatorWorkspace assignments={assignments} studentAssignments={studentAssignments} activity={activity} profileContext={profileContext} sampleData={sampleData && !dataError} navigationTarget={navView as CoordinatorNav} onNavigationChange={(view) => setNavView(view)} onRefresh={() => void loadWorkspace()} /> : <TeacherWorkspace assignments={assignments} studentAssignments={studentAssignments} submissions={submissions} feedback={feedback} reminders={reminders} activity={activity} teacherClasses={teacherClasses} sampleData={sampleData && !dataError} navigationTarget={navView as TeacherNav} onNavigationChange={(view) => setNavView(view)} onRequest={apiRequest} onRefresh={() => void loadWorkspace()} onAssignmentAssist={(message) => runAgent('assignment_interpretation', message)} onSummaryAssist={(message) => runAgent('activity_summary', message)} onReminderAssist={(message) => runAgent('reminder_wording', message)} agentResponse={agentResponse ? <AgentResponsePanel payload={agentResponse} /> : null} agentError={agentError} activeAgentId={activeAgentId} />}
         </section>
-
-        <div className="fixed inset-x-0 bottom-0 z-40 px-3 pb-[env(safe-area-inset-bottom)] sm:px-6 lg:static lg:mt-10 lg:px-0"><div className="mx-auto max-w-6xl rounded-2xl border border-border bg-card/95 p-1.5 shadow-lg shadow-primary/5 backdrop-blur lg:rounded-xl"><div className="flex items-center justify-between gap-1">
-          {(activeRole === 'teacher' ? [{ key: 'home', label: 'Home', icon: '⌂' }, { key: 'assignments', label: 'Assignments', icon: '▤' }, { key: 'attention', label: 'Attention', icon: '!' }, { key: 'review', label: 'Review', icon: '✓' }] : activeRole === 'student' ? [{ key: 'home', label: 'Home', icon: '⌂' }, { key: 'pending', label: 'Pending', icon: '○' }, { key: 'active', label: 'Active', icon: '▶' }, { key: 'completed', label: 'Completed', icon: '✓' }] : [{ key: 'health', label: 'Health', icon: '◫' }, { key: 'classes', label: 'Classes', icon: '▦' }, { key: 'attention', label: 'Attention', icon: '!' }, { key: 'activity', label: 'Activity', icon: '≋' }]).map((item) => <Button key={item.key} variant="ghost" className="min-h-12 flex-1 rounded-xl px-1 text-[10px] text-muted-foreground hover:bg-muted hover:text-foreground"><span className="mr-1 text-base leading-none">{item.icon}</span>{item.label}</Button>)}
-        </div></div></div>
+        <div className="fixed inset-x-0 bottom-0 z-40 px-3 pb-[env(safe-area-inset-bottom)] sm:px-6 lg:static lg:mt-10 lg:px-0"><div className="mx-auto max-w-6xl rounded-2xl border border-border bg-card/95 p-1.5 shadow-lg shadow-primary/5 backdrop-blur lg:rounded-xl"><nav className="flex items-center justify-between gap-1" aria-label={`${resolvedRole} workspace navigation`}>{roleNavItems.map((item) => { const Icon = item.icon; const active = navView === item.key; return <Button key={item.key} variant={active ? 'secondary' : 'ghost'} className={`min-h-12 flex-1 rounded-xl px-1 text-[10px] ${active ? 'text-primary' : 'text-muted-foreground'}`} onClick={() => setNavView(item.key)}><Icon className="mb-0.5 mr-1 h-4 w-4" />{item.label}</Button> })}</nav></div></div>
       </div>
-
-      {profileOpen && <div className="fixed inset-0 z-50 flex items-end bg-foreground/20 p-3 sm:items-center sm:justify-center" onClick={() => setProfileOpen(false)}><section className="w-full max-w-md rounded-3xl border border-border bg-card p-5 shadow-2xl sm:rounded-3xl" onClick={(event) => event.stopPropagation()}><div className="mx-auto mb-4 h-1.5 w-10 rounded-full bg-muted sm:hidden" /><div className="flex items-start justify-between gap-3"><div><p className="font-mono text-[10px] uppercase tracking-[0.16em] text-primary">Profile & safety</p><h2 className="mt-1 text-xl font-semibold">{displayName}</h2><p className="mt-1 text-sm text-muted-foreground">{user?.email ?? 'Verified school account'}</p></div><Button variant="ghost" size="icon" className="h-10 w-10 rounded-xl" onClick={() => setProfileOpen(false)} aria-label="Close profile"><X className="h-4 w-4" /></Button></div>
-        <div className="mt-5 rounded-2xl border border-border bg-muted/40 p-3"><div className="flex items-center justify-between gap-3"><div className="flex items-center gap-3"><div className="grid h-10 w-10 place-items-center rounded-full bg-primary/10 font-semibold text-primary">{displayName.slice(0, 2).toUpperCase()}</div><div><p className="text-sm font-semibold">{schoolName}</p><p className="text-xs text-muted-foreground">Active role: {activeRole}</p></div></div><Badge className="bg-emerald-600 text-white hover:bg-emerald-600">Verified</Badge></div></div>
-        <div className="mt-4 space-y-1">{roleOptions.map((role) => <Button key={role} variant={role === activeRole ? 'secondary' : 'ghost'} className="min-h-12 w-full justify-between rounded-xl px-3" onClick={() => { setActiveRole(role); setProfileOpen(false) }}><span className="flex items-center gap-3"><CircleUserRound className="h-4 w-4 text-primary" />Switch to {role}</span>{role === activeRole ? <Check className="h-4 w-4 text-primary" /> : <ChevronRight className="h-4 w-4 text-muted-foreground" />}</Button>)}</div>
-        <div className="mt-4 divide-y divide-border rounded-2xl border border-border"><div className="flex min-h-14 items-center justify-between gap-3 px-3"><span className="flex items-center gap-3 text-sm"><span className="grid h-8 w-8 place-items-center rounded-lg bg-muted">{theme === 'dark' ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}</span>Appearance</span><div className="flex items-center gap-2"><span className="text-xs text-muted-foreground">{theme === 'dark' ? 'Dark' : 'Light'}</span><Switch checked={theme === 'dark'} onCheckedChange={(checked) => setTheme(checked ? 'dark' : 'light')} aria-label="Toggle dark mode" /></div></div><div className="flex min-h-14 items-center justify-between gap-3 px-3"><span className="flex items-center gap-3 text-sm"><span className="grid h-8 w-8 place-items-center rounded-lg bg-muted"><Bell className="h-4 w-4" /></span>Telegram account</span><Badge variant="outline" className="text-xs">{profileContext?.telegram.linked ? 'Linked' : 'Not configured'}</Badge></div><div className="flex items-center justify-between gap-3 px-3 py-3"><div><p className="text-sm font-medium">Mini App validation</p><p className="mt-1 text-xs leading-5 text-muted-foreground">Signed initData architecture is ready; bot credentials are not configured in this pilot.</p></div><ShieldCheck className="h-4 w-4 shrink-0 text-primary" /></div></div>
-        <Button variant="outline" className="mt-4 min-h-12 w-full rounded-xl" onClick={() => setSampleData((value) => !value)}><Sparkles className="mr-2 h-4 w-4" />Sample Data: {sampleData ? 'On' : 'Off'}</Button><Button variant="destructive" className="mt-2 min-h-12 w-full rounded-xl" onClick={() => { setProfileOpen(false); void logout() }}>Sign out securely</Button><p className="mt-3 text-center text-[11px] leading-5 text-muted-foreground">On shared devices, sign out before another student signs in.</p>
-      </section></div>}
+      {notificationsOpen && <div className="fixed inset-0 z-50 flex items-end bg-foreground/20 p-3 sm:items-center sm:justify-center" onClick={() => setNotificationsOpen(false)}><section className="w-full max-w-md rounded-3xl border border-border bg-card p-5 shadow-2xl" onClick={(event) => event.stopPropagation()}><div className="flex items-start justify-between gap-3"><div><p className="font-mono text-[10px] uppercase tracking-[0.16em] text-primary">Notifications</p><h2 className="mt-1 text-xl font-semibold">Reminder queue</h2><p className="mt-1 text-sm text-muted-foreground">Server-scheduled reminders for this verified school.</p></div><Button variant="ghost" size="icon" className="h-10 w-10 rounded-xl" onClick={() => setNotificationsOpen(false)} aria-label="Close notifications"><X className="h-4 w-4" /></Button></div><div className="mt-5 space-y-2">{reminders.length === 0 ? <div className="rounded-2xl border border-dashed border-border p-5 text-center"><Bell className="mx-auto h-6 w-6 text-primary" /><p className="mt-2 text-sm font-medium">No scheduled reminders</p><p className="mt-1 text-xs leading-5 text-muted-foreground">New eligible reminders will appear here after the server evaluates quiet hours and activity.</p></div> : reminders.slice(0, 6).map((reminder) => <div key={reminder.id} className="rounded-2xl border border-border bg-muted/30 p-3"><div className="flex items-center justify-between gap-3"><p className="text-sm font-medium capitalize">{reminder.reminder_type.replaceAll('_', ' ')} reminder</p><Badge variant="outline">{reminder.status}</Badge></div><p className="mt-1 text-xs leading-5 text-muted-foreground">Planned {reminder.planned_at} · {reminder.attempts} attempt{reminder.attempts === 1 ? '' : 's'}</p>{reminder.last_error && <p className="mt-2 text-xs text-destructive">{reminder.last_error}</p>}</div>)}</div><Button variant="outline" className="mt-4 min-h-11 w-full rounded-xl" onClick={() => { setNotificationsOpen(false); void loadWorkspace() }}>Refresh queue</Button></section></div>}
+      {profileOpen && <div className="fixed inset-0 z-50 flex items-end bg-foreground/20 p-3 sm:items-center sm:justify-center" onClick={() => setProfileOpen(false)}><section className="w-full max-w-md rounded-3xl border border-border bg-card p-5 shadow-2xl" onClick={(event) => event.stopPropagation()}><div className="mx-auto mb-4 h-1.5 w-10 rounded-full bg-muted sm:hidden" /><div className="flex items-start justify-between gap-3"><div><p className="font-mono text-[10px] uppercase tracking-[0.16em] text-primary">Profile & safety</p><h2 className="mt-1 text-xl font-semibold">{displayName}</h2><p className="mt-1 text-sm text-muted-foreground">{user?.email ?? 'Verified school account'}</p></div><Button variant="ghost" size="icon" className="h-10 w-10 rounded-xl" onClick={() => setProfileOpen(false)} aria-label="Close profile"><X className="h-4 w-4" /></Button></div><div className="mt-5 rounded-2xl border border-border bg-muted/40 p-3"><div className="flex items-center justify-between gap-3"><div className="flex min-w-0 items-center gap-3"><div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary/10 font-semibold text-primary">{displayName.slice(0, 2).toUpperCase()}</div><div className="min-w-0"><p className="truncate text-sm font-semibold">{schoolName}</p><p className="text-xs text-muted-foreground">Verified active membership · {resolvedRole}</p></div></div><Badge className="bg-emerald-600 text-white hover:bg-emerald-600">Verified</Badge></div></div><div className="mt-4 space-y-1">{roleOptions.map((role) => <Button key={role} variant={role === resolvedRole ? 'secondary' : 'ghost'} className="min-h-12 w-full justify-between rounded-xl px-3" onClick={() => { setActiveRole(role); setProfileOpen(false) }}><span className="flex items-center gap-3"><CircleUserRound className="h-4 w-4 text-primary" />Switch to {role}</span>{role === resolvedRole ? <Check className="h-4 w-4 text-primary" /> : <ChevronRight className="h-4 w-4 text-muted-foreground" />}</Button>)}</div><div className="mt-4 divide-y divide-border rounded-2xl border border-border"><div className="flex min-h-14 items-center justify-between gap-3 px-3"><span className="flex items-center gap-3 text-sm"><span className="grid h-8 w-8 place-items-center rounded-lg bg-muted">{theme === 'dark' ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}</span>Appearance</span><div className="flex items-center gap-2"><span className="text-xs text-muted-foreground">{theme === 'dark' ? 'Dark' : 'Light'}</span><Switch checked={theme === 'dark'} onCheckedChange={(checked) => onThemeChange(checked ? 'dark' : 'light')} aria-label="Toggle dark mode" /></div></div><div className="flex min-h-14 items-center justify-between gap-3 px-3"><span className="flex items-center gap-3 text-sm"><span className="grid h-8 w-8 place-items-center rounded-lg bg-muted"><Bell className="h-4 w-4" /></span>Telegram account</span><Badge variant="outline" className="text-xs">{profileContext.telegram.linked ? 'Linked' : 'Not configured'}</Badge></div><div className="flex items-center justify-between gap-3 px-3 py-3"><div><p className="text-sm font-medium">Mini App validation</p><p className="mt-1 text-xs leading-5 text-muted-foreground">Signed initData architecture is ready; bot credentials are not configured in this pilot.</p></div><ShieldCheck className="h-4 w-4 shrink-0 text-primary" /></div></div><Button variant="outline" className="mt-4 min-h-12 w-full rounded-xl" onClick={() => setSampleData((value) => !value)}><Sparkles className="mr-2 h-4 w-4" />Sample Data: {sampleData ? 'On' : 'Off'}</Button><Button variant="destructive" className="mt-2 min-h-12 w-full rounded-xl" onClick={() => void leaveSchool()}>Sign out securely</Button><p className="mt-3 text-center text-[11px] leading-5 text-muted-foreground">On shared devices, sign out before another student signs in.</p></section></div>}
     </main>
   )
 }
 
+function ClassroomCompanion() {
+  const [selectedSchoolId, setSelectedSchoolId] = useState<string | null>(null)
+  const [theme, setTheme] = useState<Theme>('light')
+
+  useEffect(() => {
+    const savedTheme = window.localStorage.getItem('theme')
+    if (savedTheme === 'dark' || savedTheme === 'light') setTheme(savedTheme)
+  }, [])
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', theme === 'dark')
+    window.localStorage.setItem('theme', theme)
+  }, [theme])
+
+  const changeTheme = (nextTheme: Theme) => setTheme(nextTheme)
+  const changeSchool = () => setSelectedSchoolId(null)
+
+  return <>{selectedSchoolId === null ? <SchoolSelection theme={theme} onThemeChange={changeTheme} onSelect={setSelectedSchoolId} /> : <ProtectedRoute unauthenticatedFallback={<AuthScreen schoolName={PILOT_SCHOOL_NAME} onBack={changeSchool} theme={theme} onThemeChange={changeTheme} />}><WorkspaceApp selectedSchoolId={selectedSchoolId} selectedSchoolName={PILOT_SCHOOL_NAME} theme={theme} onThemeChange={changeTheme} onChangeSchool={changeSchool} /></ProtectedRoute>}</>
+}
+
 export default function Page() {
-  return <AuthProvider><Toaster richColors position="top-center" /><ProtectedRoute unauthenticatedFallback={<AuthScreen />}><WorkspaceApp /></ProtectedRoute></AuthProvider>
+  return <AuthProvider><Toaster richColors position="top-center" /><ClassroomCompanion /></AuthProvider>
 }
